@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Key-value, so a new setting needs no migration. Each key replaces a value
@@ -39,6 +40,54 @@ class Setting extends Model
     protected function group(Builder $query, string $group): void
     {
         $query->where('group', $group);
+    }
+
+    /**
+     * What to call this key on screen.
+     *
+     * Written out rather than generated from the key, because a key is a
+     * storage name and reads like one: "Shipping flat minor", "Tax rate bp",
+     * "Note fit". The unit belongs in the help text beside the field, where
+     * this screen already puts it, and the panel writes every other label by
+     * hand.
+     *
+     * A key with no entry falls back to the generated form: the table takes a
+     * new key without a migration, and a setting nobody has named yet should
+     * still be editable.
+     *
+     * @var array<string, string>
+     */
+    private const LABELS = [
+        'brand_name' => 'Brand name',
+        'currency' => 'Currency code',
+        'currency_symbol' => 'Currency symbol',
+        'shipping_flat_minor' => 'Shipping, flat rate',
+        'tax_rate_bp' => 'Tax rate',
+        'default_sizes' => 'Default sizes',
+        'low_stock_threshold' => 'Low stock threshold',
+        'featured_limit' => 'Featured on the homepage',
+        'payment_instructions' => 'How to pay',
+
+        'note_shipping' => 'Shipping',
+        'note_returns' => 'Returns',
+        'note_fabric' => 'Fabric',
+        'note_fit' => 'Fit',
+        'note_care' => 'Care',
+        'note_size_guide' => 'Size guide',
+        'note_delivery' => 'Delivery',
+        'note_delivery_methods' => 'Delivery methods',
+        'note_embroidery' => 'Embroidery',
+
+        'contact_email' => 'Email address',
+        'contact_instagram' => 'Instagram',
+        'contact_other_social' => 'Other social',
+        'contact_hours' => 'Opening hours',
+        'contact_response_time' => 'Response time',
+    ];
+
+    public function label(): string
+    {
+        return self::LABELS[$this->key] ?? Str::of($this->key)->replace('_', ' ')->ucfirst()->toString();
     }
 
     /**

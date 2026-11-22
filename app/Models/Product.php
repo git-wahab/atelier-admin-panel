@@ -154,6 +154,25 @@ class Product extends Model
     }
 
     /**
+     * How many products the homepage will pick out. A setting rather than a
+     * constant: the layout's capacity is a shop decision, not a schema one.
+     */
+    public static function featuredLimit(): int
+    {
+        return max(0, (int) Setting::value('featured_limit', 3));
+    }
+
+    /**
+     * Whether featuring one more would pass the homepage's ceiling. Asked
+     * before featuring, so the screen can offer the choice of what to drop
+     * instead of silently growing the homepage.
+     */
+    public static function featuringWouldExceedLimit(): bool
+    {
+        return static::query()->featured()->count() >= static::featuredLimit();
+    }
+
+    /**
      * Whether the rendered heading reconstructs the full name. The admin form
      * shows this as a live preview; the form request rejects a mismatch.
      */

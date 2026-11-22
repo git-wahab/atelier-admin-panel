@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-use App\Models\Setting;
+use App\Support\Money;
 
 /**
  * Why a code was not honoured. The checks run in a fixed order and the first
@@ -27,9 +27,8 @@ enum DiscountFailureReason: string
             self::Expired => 'This code has expired',
             self::Exhausted => 'This code has been fully redeemed',
             self::BelowMinimum => sprintf(
-                'Spend %s%s to use this code',
-                Setting::value('currency_symbol', '$'),
-                number_format(($minSubtotalMinor ?? 0) / 100, 2),
+                'Spend %s to use this code',
+                Money::format($minSubtotalMinor ?? 0),
             ),
         };
     }

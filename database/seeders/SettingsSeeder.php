@@ -40,6 +40,16 @@ class SettingsSeeder extends Seeder
             ['tax_rate_bp', 0, SettingCast::Integer, 'commerce'],
             ['default_sizes', ['XS', 'S', 'M', 'L', 'XL'], SettingCast::Json, 'commerce'],
 
+            // What the dashboard calls low stock. Kept a setting rather than a
+            // constant because the right number depends on how fast the shop
+            // can restock, which only the shop knows.
+            ['low_stock_threshold', 3, SettingCast::Integer, 'commerce'],
+
+            // How many designs the homepage picks out. That layout is built for
+            // a few large plates, so featuring past this asks which to drop
+            // rather than quietly making the page twice as long.
+            ['featured_limit', 3, SettingCast::Integer, 'commerce'],
+
             // The most important setting in the panel. An order confirmation
             // that does not say how to pay produces a customer who thinks they
             // have paid and a shop waiting for money.

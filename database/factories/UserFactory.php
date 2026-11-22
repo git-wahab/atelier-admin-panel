@@ -29,6 +29,15 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+
+            /*
+             * Written out, although the column defaults to it: a model that
+             * has just been created carries only what was given to it, so a
+             * factory leaving this to the database hands back a staff member
+             * whose `is_active` reads null — which is how a test ends up with
+             * an admin the panel will not let in.
+             */
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }
@@ -40,6 +49,17 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * A staff member who has left. The account stays so their name remains on
+     * the records they touched; the flag is what stops them signing in.
+     */
+    public function inactive(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_active' => false,
         ]);
     }
 }

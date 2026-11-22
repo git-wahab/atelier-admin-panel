@@ -7,3 +7,50 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/*
+ * The admin panel's semantic colours.
+ *
+ * Declared with `@theme inline` because each one references a Tailwind palette
+ * entry rather than a literal: that keeps every value on the project's own
+ * scale, and a palette change moves them together. The darker 600/700 steps are
+ * chosen so each reads as text over its own tint (`bg-status-paid/10`), which
+ * is how the badge pairs them.
+ *
+ * The `admin-*` entries are the panel's own vocabulary: two surfaces, a border,
+ * two weights of text, a primary action with its hover, a link, and the two
+ * alert tones. They exist so none of this is written as a palette literal, and
+ * so text, links and focus rings stop borrowing `status-*`, which is named per
+ * order state and means nothing outside one.
+ *
+ * Type steps and radii have no entries: the panel uses Tailwind's own scale
+ * unchanged, so adding entries would only restate it.
+ *
+ * Contrast is unmeasured: the spec states no accessibility requirement, so
+ * these are recorded as pairings, not verified ratios.
+ */
+@theme inline {
+    --color-admin-surface: var(--color-slate-50);
+    --color-admin-panel: var(--color-white);
+    --color-admin-border: var(--color-slate-200);
+    --color-admin-ink: var(--color-slate-900);
+    --color-admin-muted: var(--color-slate-600);
+    --color-admin-action: var(--color-slate-900);
+    --color-admin-on-action: var(--color-white);
+    --color-admin-action-hover: var(--color-slate-700);
+    --color-admin-link: var(--color-sky-700);
+    --color-admin-success: var(--color-emerald-700);
+    --color-admin-danger: var(--color-red-600);
+    --color-admin-warning: var(--color-amber-600);
+
+    --color-status-awaiting: var(--color-amber-700);
+    --color-status-paid: var(--color-emerald-700);
+    --color-status-shipped: var(--color-sky-700);
+    --color-status-cancelled: var(--color-slate-600);
+    --color-status-refunded: var(--color-violet-700);
+}
+
+/* Alpine's x-cloak: without this, a panel flashes before Alpine boots. */
+[x-cloak] {
+    display: none !important;
+}

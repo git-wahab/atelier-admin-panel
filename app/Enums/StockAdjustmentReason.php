@@ -12,6 +12,19 @@ enum StockAdjustmentReason: string
     case OrderPlaced = 'order_placed';
     case OrderCancelled = 'order_cancelled';
 
+    public function label(): string
+    {
+        return match ($this) {
+            self::Delivery => 'Delivery',
+            self::Stocktake => 'Stocktake',
+            self::Damage => 'Damage',
+            self::Return => 'Return',
+            self::Correction => 'Correction',
+            self::OrderPlaced => 'Order placed',
+            self::OrderCancelled => 'Order cancelled',
+        };
+    }
+
     /**
      * Reasons a staff member may pick on the variant form. The order reasons
      * are written by the order transaction, never chosen by hand.

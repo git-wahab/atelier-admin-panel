@@ -57,4 +57,48 @@ class ContactMessage extends Model
     {
         return $this->status === ContactMessageStatus::Handled;
     }
+
+    /**
+     * Who wrote in, searched by the three things a person has in front of them
+     * when they come looking: a name, an address, or the order number the
+     * message quotes.
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $like = '%'.$term.'%';
+
+        $query->where(function (Builder $query) use ($like): void {
+            $query->where('name', 'like', $like)
+                ->orWhere('email', 'like', $like)
+                ->orWhere('order_reference', 'like', $like);
+        });
+    }
+
+    /**
+     * A reply opens in the staff member's own mail client, pre-filled with the
+     * subject and the message quoted beneath it.
+     *
+     * Replying from inside the panel would mean owning deliverability,
+     * threading and a sent-items store; at this size the mail client already
+     * does all three, and it is where the rest of their correspondence lives.
+     */
+    public function replyLink(): string
+    {
+        $quoted = collect(preg_split('/\R/', $this->message) ?: [])
+            ->map(fn (string $line) => '> '.$line)
+            ->implode("\n");
+
+        $body = sprintf(
+            "\n\nOn %s, %s wrote:\n%s\n",
+            $this->created_at->format('j F Y'),
+            $this->name,
+            $quoted,
+        );
+
+        return 'mailto:'.rawurlencode($this->email).'?'.http_build_query([
+            'subject' => 'Re: '.$this->topic,
+            'body' => $body,
+        ], encoding_type: PHP_QUERY_RFC3986);
+    }
 }

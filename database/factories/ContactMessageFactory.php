@@ -35,7 +35,9 @@ class ContactMessageFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'status' => ContactMessageStatus::Handled,
             'handled_at' => now()->subHour(),
-            'handled_by' => ($by ?? User::factory())->getKey(),
+            // A nested factory in an attribute is resolved on create, so no
+            // user is made for a message nobody handled.
+            'handled_by' => $by?->getKey() ?? User::factory(),
         ]);
     }
 }

@@ -1,19 +1,14 @@
 <?php
 
-namespace Tests\Feature;
+/*
+ * The framework's boilerplate test, kept in place rather than removed, with
+ * its one assertion brought in line with what the root now does.
+ *
+ * This installation has no public page of its own: the storefront is a
+ * separate application that talks to the JSON API, so `/` sends a visitor to
+ * the panel instead of rendering anything.
+ */
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
-
-class ExampleTest extends TestCase
-{
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
-    {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
-    }
-}
+it('sends a visitor at the root to the admin panel', function () {
+    $this->get('/')->assertRedirect('/admin');
+});

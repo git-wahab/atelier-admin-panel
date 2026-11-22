@@ -48,4 +48,19 @@ enum OrderStatus: string
             self::Refunded => 'Refunded',
         };
     }
+
+    /**
+     * The tone the admin badge renders this status in. Kept here so the
+     * mapping lives in one place rather than on each screen that shows it.
+     */
+    public function badgeVariant(): string
+    {
+        return match ($this) {
+            self::AwaitingPayment => 'awaiting',
+            self::Paid => 'paid',
+            self::Shipped => 'shipped',
+            self::Cancelled => 'cancelled',
+            self::Refunded => 'refunded',
+        };
+    }
 }

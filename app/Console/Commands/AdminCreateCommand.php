@@ -7,6 +7,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
@@ -22,7 +23,10 @@ class AdminCreateCommand extends Command
     public function handle(): int
     {
         $name = $this->option('name') ?: text('Name', required: true);
-        $email = $this->option('email') ?: text('Email address', required: true);
+        // Lower-cased for the reason `StaffRequest` lower-cases it: sign-in
+        // looks the address up with an exact match, so an account stored with
+        // a capital in it cannot be signed in to by typing it as everybody does.
+        $email = Str::lower(trim($this->option('email') ?: text('Email address', required: true)));
 
         // --password exists so staging can be provisioned without a terminal.
         // Prefer the prompt where there is one: an argument is visible in the

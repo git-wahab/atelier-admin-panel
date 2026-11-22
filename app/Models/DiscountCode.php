@@ -3,9 +3,13 @@
 namespace App\Models;
 
 use App\Enums\DiscountFailureReason;
+use App\Enums\DiscountState;
 use App\Enums\DiscountType;
+use App\Support\Money;
 use Database\Factories\DiscountCodeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -114,11 +118,82 @@ class DiscountCode extends Model
         return $this->max_redemptions !== null && $this->times_redeemed >= $this->max_redemptions;
     }
 
+    /**
+     * What this code is doing now. Read from the row rather than stored, so it
+     * cannot fall out of step with the columns it is read from.
+     */
+    public function state(): DiscountState
+    {
+        if (! $this->is_active) {
+            return DiscountState::Inactive;
+        }
+
+        if ($this->starts_at !== null && $this->starts_at->isFuture()) {
+            return DiscountState::Scheduled;
+        }
+
+        if ($this->ends_at !== null && $this->ends_at->isPast()) {
+            return DiscountState::Expired;
+        }
+
+        if ($this->isExhausted()) {
+            return DiscountState::Exhausted;
+        }
+
+        return DiscountState::Active;
+    }
+
+    /** @param  Builder<$this>  $query */
+    #[Scope]
+    protected function inState(Builder $query, DiscountState $state): void
+    {
+        $state->constrain($query);
+    }
+
+    /** @param  Builder<$this>  $query */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $query->where('code', 'like', '%'.strtoupper(trim($term)).'%');
+    }
+
+    /**
+     * The window in words, for a column that would otherwise need two.
+     */
+    public function describeWindow(): string
+    {
+        $from = $this->starts_at?->format('j M Y');
+        $to = $this->ends_at?->format('j M Y');
+
+        return match (true) {
+            $from !== null && $to !== null => $from.' – '.$to,
+            $from !== null => 'From '.$from,
+            $to !== null => 'Until '.$to,
+            default => 'Always',
+        };
+    }
+
+    /**
+     * Redemptions against the limit, or against nothing when there is none.
+     */
+    public function describeRedemptions(): string
+    {
+        return $this->max_redemptions === null
+            ? $this->times_redeemed.' of unlimited'
+            : $this->times_redeemed.' of '.$this->max_redemptions;
+    }
+
+    /**
+     * One column, two meanings, because `value` holds whichever integer its
+     * type means. The fixed branch goes through `Money`, which owns the
+     * division by 100 and the symbol: writing them here looked harmless in a
+     * model and was a second money formatter all the same.
+     */
     public function describeValue(): string
     {
         return match ($this->type) {
             DiscountType::Percent => $this->value.'% off',
-            DiscountType::Fixed => Setting::value('currency_symbol', '$').number_format($this->value / 100, 2).' off',
+            DiscountType::Fixed => Money::format($this->value).' off',
         };
     }
 }

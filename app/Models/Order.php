@@ -84,6 +84,21 @@ class Order extends Model
     }
 
     /**
+     * The two things staff have in front of them when they go looking: the
+     * number a customer read out, and the address they wrote from.
+     */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        $like = '%'.$term.'%';
+
+        $query->where(function (Builder $query) use ($like) {
+            $query->where('order_number', 'like', $like)
+                ->orWhere('email', 'like', $like);
+        });
+    }
+
+    /**
      * Other orders from the same address. With no customer account this is the
      * only form of customer history guest checkout allows.
      *
