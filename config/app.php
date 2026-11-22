@@ -69,6 +69,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Email Deliverability Check
+    |--------------------------------------------------------------------------
+    |
+    | Whether an email address submitted to the public API must also resolve
+    | to a host that accepts mail. An order confirmation is the only thing
+    | that tells a customer how to pay, so an address that cannot receive one
+    | is an order nobody can act on.
+    |
+    | It is a DNS lookup on the request path, so it is switched off under test
+    | — where it would make the suite fail with no network — and can be
+    | switched off in production if a slow resolver ever stalls checkout.
+    |
+    */
+
+    'verify_email_dns' => (bool) env('VERIFY_EMAIL_DNS', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |
