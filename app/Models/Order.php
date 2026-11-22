@@ -6,6 +6,9 @@ use App\Enums\CancellationReason;
 use App\Enums\OrderStatus;
 use App\Enums\StockAdjustmentReason;
 use App\Exceptions\IllegalOrderTransition;
+use App\Mail\OrderCancelled;
+use App\Mail\OrderPaid;
+use App\Mail\OrderShipped;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -16,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use InvalidArgumentException;
 
 #[Fillable([
@@ -56,6 +60,7 @@ class Order extends Model
             'shipped_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'refunded_at' => 'datetime',
+            'confirmation_sent_at' => 'datetime',
         ];
     }
 
@@ -196,7 +201,7 @@ class Order extends Model
             throw new InvalidArgumentException('Cancelling an order requires a reason.');
         }
 
-        return DB::transaction(function () use ($to, $by, $reason, $note, $attributes) {
+        $event = DB::transaction(function () use ($to, $by, $reason, $note, $attributes) {
             /** @var self $order */
             $order = static::query()->lockForUpdate()->findOrFail($this->getKey());
             $from = $order->status;
@@ -231,6 +236,45 @@ class Order extends Model
                 'note' => $this->noteWithSkips($note, $skipped),
             ]);
         });
+
+        $this->tellTheCustomer($to, $reason);
+
+        return $event;
+    }
+
+    /**
+     * The customer hears about the move, once, after it has committed.
+     *
+     * Sent from here rather than from each controller because this is the one
+     * path every status change takes — a second path added later would
+     * otherwise be a silent status change, and the customer's only record of
+     * this order is the mail they were sent.
+     *
+     * Queued inside, so a provider that is down cannot undo a transition that
+     * has already happened.
+     */
+    private function tellTheCustomer(OrderStatus $to, ?string $reason): void
+    {
+        $mail = match ($to) {
+            OrderStatus::Paid => new OrderPaid($this->loadMissing('items')),
+            OrderStatus::Shipped => new OrderShipped($this->loadMissing('items')),
+            OrderStatus::Cancelled => new OrderCancelled(
+                $this->loadMissing('items'),
+                $reason === null ? null : CancellationReason::tryFrom($reason),
+            ),
+
+            /*
+             * Nothing for a refund: the money arriving back is the message,
+             * and the shop will have agreed it with the customer first. And
+             * nothing for awaiting payment, which is where an order starts
+             * rather than somewhere it moves to.
+             */
+            OrderStatus::Refunded, OrderStatus::AwaitingPayment => null,
+        };
+
+        if ($mail !== null) {
+            Mail::to($this->email)->queue($mail);
+        }
     }
 
     /**
@@ -274,6 +318,23 @@ class Order extends Model
         $line = 'Not restocked, variant no longer exists: '.implode(', ', $skipped).'.';
 
         return $note === null ? $line : $note."\n".$line;
+    }
+
+    /**
+     * Whether the customer has already been written to about this order.
+     *
+     * Asked before the automatic send so a re-dispatched job cannot send a
+     * second confirmation; the resend action deliberately ignores it, because
+     * sending again is the entire point of pressing it.
+     */
+    public function hasBeenConfirmed(): bool
+    {
+        return $this->confirmation_sent_at !== null;
+    }
+
+    public function recordConfirmationSent(): void
+    {
+        $this->forceFill(['confirmation_sent_at' => now()])->save();
     }
 
     public function itemCount(): int
