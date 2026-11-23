@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\CartReconcileController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\ContactController;
 use App\Http\Controllers\Api\V1\DiscountValidationController;
@@ -41,6 +42,19 @@ Route::middleware('throttle:public-read')->group(function () {
         Route::get('settings', SettingController::class)->name('api.settings');
     });
 });
+
+/*
+ * A read that cannot be cached, which is why it sits between the two groups
+ * rather than in either.
+ *
+ * It answers a question about one visitor's cart, so no two requests share an
+ * answer and an edge cache would hold a hit rate of zero. It changes nothing
+ * either, so it is not a write — but it does real work per call, which is why
+ * it has a limiter of its own rather than drawing on the catalogue's pool.
+ */
+Route::post('cart/reconcile', CartReconcileController::class)
+    ->middleware('throttle:cart-reconcile')
+    ->name('api.cart.reconcile');
 
 /*
  * Writes. Each carries its own limiter because the cost of abuse differs: a
