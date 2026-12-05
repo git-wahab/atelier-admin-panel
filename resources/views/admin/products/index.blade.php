@@ -65,7 +65,7 @@
             name="q"
             label="Search"
             :value="$filters['q'] ?? null"
-            placeholder="Name, slug or number"
+            placeholder="Name, slug, number or threads"
         />
 
         <x-admin.field
@@ -197,6 +197,7 @@
                             >{{ $label }}{{ $sortMark($column) }}</a>
                         </th>
                     @endforeach
+                    <th scope="col" class="px-4 py-2 font-medium">Fleece</th>
                     <th scope="col" class="px-4 py-2 text-right font-medium">
                         <a
                             href="{{ $sortUrl('price_minor') }}"
@@ -265,6 +266,8 @@
                                     >{{ $product->name }}</a>
                                     <span class="block text-xs text-admin-muted">{{ $product->slug }}</span>
                                 </th>
+
+                                <td class="px-4 py-2">{{ $product->fleece }}</td>
 
                                 <td class="px-4 py-2 text-right">
                                     <x-admin.money :minor="$product->price_minor" />

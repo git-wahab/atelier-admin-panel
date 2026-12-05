@@ -23,20 +23,23 @@ function productPayload(array $overrides = []): array
         'is_active' => '1',
         'published_at' => null,
         'price' => '120.00',
+        'fleece' => 'Ivory',
+        'dot_hex' => '#B87333',
+        'threads' => 'Blue, silver, copper-rose',
         'short' => 'A short line.',
         'description' => 'A longer paragraph.',
     ], $overrides);
 }
 
-it('shows the four fieldsets the data is grouped into', function () {
+it('shows the five fieldsets the data is grouped into', function () {
     $this->get(route('admin.products.create'))
         ->assertOk()
         ->assertSee('Identity')
         ->assertSee('Commerce')
+        ->assertSee('Materials')
         ->assertSee('Copy')
         ->assertSee('Placement')
-        ->assertSee('<legend', escape: false)
-        ->assertDontSee('Materials');
+        ->assertSee('<legend', escape: false);
 });
 
 it('creates a product and sends you on to add its sizes', function () {
@@ -101,6 +104,14 @@ it('accepts a name with no tail at all', function () {
     ]))->assertSessionHasNoErrors();
 
     expect(Product::query()->first()->name)->toBe('Solo');
+});
+
+it('insists the thread swatch is a six-digit hex colour', function () {
+    $this->post(route('admin.products.store'), productPayload(['dot_hex' => 'copper']))
+        ->assertSessionHasErrors('dot_hex');
+
+    $this->post(route('admin.products.store'), productPayload(['dot_hex' => '#B87333']))
+        ->assertSessionHasNoErrors();
 });
 
 it('insists a slug is lowercase words joined by single hyphens', function () {
@@ -254,14 +265,17 @@ it('deletes softly, so an order keeps its history', function () {
 
 it('rebuilds the form with what was typed when validation fails', function () {
     $this->from(route('admin.products.create'))
-        ->post(route('admin.products.store'), productPayload(['name' => '']))
+        ->post(route('admin.products.store'), productPayload([
+            'name' => '',
+            'threads' => 'Blue, silver, copper-rose',
+        ]))
         ->assertRedirect(route('admin.products.create'))
         ->assertSessionHasErrors('name');
 
     $this->followingRedirects()
         ->from(route('admin.products.create'))
         ->post(route('admin.products.store'), productPayload(['name' => '']))
-        ->assertSee('A longer paragraph.');
+        ->assertSee('Blue, silver, copper-rose');
 });
 
 /*
