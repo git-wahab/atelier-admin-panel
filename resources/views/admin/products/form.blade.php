@@ -245,51 +245,6 @@
                 required
                 help="The paragraph beside the buy panel."
             />
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field name="motif" label="Motif" :value="$product->motif" required />
-                <x-admin.field name="motif_note" label="Motif note" :value="$product->motif_note" required />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field
-                    name="art_heading_lead"
-                    label="Artwork heading, lead"
-                    :value="$product->art_heading_lead"
-                    required
-                />
-                <x-admin.field
-                    name="art_heading_tail"
-                    label="Artwork heading, tail"
-                    :value="$product->art_heading_tail"
-                    required
-                />
-            </div>
-
-            <x-admin.field
-                name="story"
-                label="Story"
-                type="textarea"
-                :value="$product->story"
-                required
-                rows="6"
-                help="The artwork section's body."
-            />
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field
-                    name="close_heading_lead"
-                    label="Closing heading, lead"
-                    :value="$product->close_heading_lead"
-                    required
-                />
-                <x-admin.field
-                    name="close_heading_tail"
-                    label="Closing heading, tail"
-                    :value="$product->close_heading_tail"
-                    required
-                />
-            </div>
         </x-admin.card>
     </fieldset>
 

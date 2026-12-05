@@ -117,13 +117,6 @@ One row per design. Carries the product's own copy, which moves out of `lib/prod
 | `price_minor` | unsignedInteger | Base price; a variant may override |
 | `short` | string(400) | Card copy and meta description |
 | `description` | text | Buy-panel paragraph |
-| `motif` | string(120) | Facts strip value |
-| `motif_note` | string(255) | Facts strip note |
-| `art_heading_lead` | string(120) |  |
-| `art_heading_tail` | string(120) |  |
-| `story` | text | Artwork section body |
-| `close_heading_lead` | string(120) |  |
-| `close_heading_tail` | string(120) |  |
 | `position` | smallInteger, default 0 | Order within a listing |
 | `is_active` | boolean, default true | False hides it from the API |
 | `is_featured` | boolean, default false | Picks the design out for the homepage |
@@ -381,11 +374,6 @@ Store in snake\_case, serialise in camelCase. A Laravel API Resource does the tr
 | `threads` | `products.threads` |  |
 | `short` | `products.short` |  |
 | `description` | `products.description` |  |
-| `motif` | `products.motif` |  |
-| `motifNote` | `products.motif_note` |  |
-| `artHeading` | `art_heading_lead`, `art_heading_tail` | Serialised as a two-element array |
-| `story` | `products.story` |  |
-| `closeHeading` | `close_heading_lead`, `close_heading_tail` | Two-element array |
 | `hoodie` | `product_images` where `role = 'hoodie'` | `{ src, alt }` |
 | `pair` | `product_images` where `role = 'pair'` | A bare path string, as today |
 | `gallery` | `product_images` where `role = 'gallery'` | Ordered by `position` |
@@ -636,7 +624,7 @@ Order lookup is a `POST` even though it only reads. The request carries an email
 
 Returns active, published products ordered by `position`, paginated. Each entry carries only what a card needs — enough to render the collection grid, a collection page or the homepage pick, and nothing more.
 
-The small payload is the point. With two products it was reasonable to return everything and let the homepage render from a single request; at forty it would ship most of a megabyte of story copy that the grid never displays, on every cold render. So there are two fixed shapes: the **card** shape below, and the **full** shape from `GET /products/{slug}`. `description`, `story`, `artHeading`, `closeHeading`, `pair`, `gallery`, `figures` and `variants` appear only in the full shape.
+The small payload is the point. With two products it was reasonable to return everything and let the homepage render from a single request; at forty it would ship long copy that the grid never displays, on every cold render. So there are two fixed shapes: the **card** shape below, and the **full** shape from `GET /products/{slug}`. `description`, `pair`, `gallery`, `figures` and `variants` appear only in the full shape.
 
 `inStock` is rolled up from the product's variants so a card can be marked sold out without carrying the variant array.
 
@@ -647,7 +635,7 @@ The small payload is the point. With two products it was reasonable to return ev
 | `collection` | — | Collection slug; orders by the pivot's `position` instead of the product's |
 | `featured` | — | `1` returns only products with `is_featured` set |
 | `sort` | `position` | Also `newest` (`published_at` descending), `price_asc`, `price_desc` |
-| `q` | — | Matches `name`, `number`, `motif` and `threads` |
+| `q` | — | Matches `name`, `number`, `threads` and `slug` |
 
 There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes are easier to cache, easier to type in TypeScript and easier to reason about than an arbitrary projection; if a third shape is ever genuinely needed, add a third endpoint rather than a query language.
 
@@ -664,8 +652,6 @@ There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes a
       "dot": "#C98763",
       "threads": "Blue, silver, copper-rose",
       "short": "Two cranes in flight among cherry blossom…",
-      "motif": "Cranes and blossom",
-      "motifNote": "Two cranes, facing each other across the body.",
       "price": 12000,
       "currency": "USD",
       "isFeatured": true,
@@ -685,7 +671,7 @@ There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes a
 
 ### GET /products/{slug}
 
-The card object plus every field the detail page uses: `description`, `story`, `artHeading`, `closeHeading`, `pair`, `gallery`, `figures`, `variants`, and the product's own `sizes` in picker order. It also carries `related` — already resolved, card-shaped — and the `collections` the product belongs to, so the page still needs exactly one request. Returns `404` for an unknown, inactive or unpublished slug, which is what `generateStaticParams` and `notFound()` already expect.
+The card object plus every field the detail page uses: `description`, `pair`, `gallery`, `figures`, `variants`, and the product's own `sizes` in picker order. It also carries `related` — already resolved, card-shaped — and the `collections` the product belongs to, so the page still needs exactly one request. Returns `404` for an unknown, inactive or unpublished slug, which is what `generateStaticParams` and `notFound()` already expect.
 
 Every card field repeats here and is left out below for brevity; what follows is the delta.
 
@@ -694,9 +680,6 @@ Every card field repeats here and is left out below for brevity; what follows is
   "data": {
     "slug": "whispering-crane-bird",
     "description": "Two cranes in flight…",
-    "story": "A pair of cranes lifts through branches…",
-    "artHeading": ["Two cranes,", "mirrored."],
-    "closeHeading": ["Every feather,", "in thread."],
     "pair": "https://…/crane-pair.webp",
     "sizes": ["XS", "S", "M", "L", "XL"],
     "variants": [
@@ -1034,7 +1017,7 @@ No charts in the first version. Four honest counts and a short list are more use
 
 ### Products
 
-**Index** — columns: thumbnail, number, name, fleece, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug`, `number` and `motif`.
+**Index** — columns: thumbnail, number, name, fleece, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug`, `number` and `threads`.
 
 Drag-to-reorder stays, but scoped: it reorders rows within the current page, and is disabled whenever a search or a sort other than `position` is active, because dragging the third row of a filtered list has no defined meaning. For longer moves `position` is also editable as a number in the row. The same control appears on a collection's edit screen, where it writes the pivot's `position` instead of the product's.
 
@@ -1049,7 +1032,7 @@ Featuring is where the homepage's ceiling is enforced. Feature a product while t
 | Identity | `slug`, `name`, `name_lead`, `name_tail`, `number`, `position`, `is_active`, `published_at` |
 | Commerce | `price_minor` (entered as a decimal, stored as minor units) |
 | Materials | `fleece`, `dot_hex` with a colour picker, `threads` |
-| Copy | `short`, `description`, `motif`, `motif_note`, `art_heading_lead`/`_tail`, `story`, `close_heading_lead`/`_tail` |
+| Copy | `short`, `description` |
 | Placement | `is_featured`, collection membership (multi-select, each with its own position), related products (an ordered picker that excludes the product itself) |
 
 Two validations deserve to be inline rather than discovered on save. `name_lead` plus a space plus `name_tail` must equal `name`, shown as a live preview of the rendered heading with the tail in italic. And `slug` is locked after the first save, with a warning that changing it breaks the live URL and every link to it.

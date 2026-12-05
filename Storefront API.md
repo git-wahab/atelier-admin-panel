@@ -103,16 +103,16 @@ minute**.
 
 ### `GET /products`
 
-The catalogue, paginated, as cards. Card fields only — `description`, `story`,
+The catalogue, paginated, as cards. Card fields only — `description`,
 `variants`, `gallery` and `figures` live in the single-product shape. With
-forty products the full shape would ship most of a megabyte of story copy the
-grid never displays, on every cold render.
+forty products the full shape would ship long copy the grid never displays, on
+every cold render.
 
 **Query parameters**
 
 | Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `q` | string | — | Substring match on name, number, motif, threads or slug |
+| `q` | string | — | Substring match on name, number, threads or slug |
 | `collection` | slug | — | Members of one collection |
 | `featured` | `1` | — | Featured products only. Any other value is ignored |
 | `sort` | enum | `position` | `position`, `newest`, `price_asc`, `price_desc` |
@@ -141,8 +141,6 @@ curl 'https://your-admin-host/api/v1/products?sort=price_desc&per_page=24'
             "dot": "#C98763",
             "threads": "Blue, silver, copper-rose",
             "short": "Two cranes in flight among cherry blossom, embroidered in blue, silver and copper-rose on ivory fleece.",
-            "motif": "Cranes and blossom",
-            "motifNote": "Two cranes, facing each other across the body.",
             "price": 12000,
             "currency": "USD",
             "isFeatured": true,
@@ -198,9 +196,6 @@ curl 'https://your-admin-host/api/v1/products/whispering-crane-bird'
 {
     "data": {
         "description": "Two cranes in flight among cherry blossom, embroidered the full length of both sleeves on soft ivory fleece. The body stays plain, so the sleeves carry the whole design.",
-        "story": "A pair of cranes lifts through branches of cherry blossom, drawn in fine lines and filled with blue, silver and copper-rose thread. One half runs down each sleeve.",
-        "artHeading": ["Two cranes,", "mirrored."],
-        "closeHeading": ["Every feather,", "in thread."],
         "pair": "https://your-admin-host/storage/products/crane-pair.webp",
         "sizes": ["XS", "S", "M", "L", "XL"],
         "variants": [
@@ -234,10 +229,6 @@ curl 'https://your-admin-host/api/v1/products/whispering-crane-bird'
     }
 }
 ```
-
-`artHeading` and `closeHeading` are arrays of one or two lines, empty parts
-filtered out, because the storefront sets them on separate lines with the
-second indented.
 
 **Build the size picker from `sizes` or `variants` here, not from
 `GET /settings`.** The global set is the default for a *new* product and the
@@ -1138,8 +1129,6 @@ export type ProductCard = {
   dot: string;        // 7-char hex, e.g. "#C98763"
   threads: string;
   short: string;
-  motif: string;
-  motifNote: string;
   price: Minor;
   currency: string;
   isFeatured: boolean;
@@ -1161,9 +1150,6 @@ export type Figure = {
 
 export type Product = ProductCard & {
   description: string;
-  story: string;
-  artHeading: string[];    // one or two lines
-  closeHeading: string[];
   pair: string | null;
   sizes: string[];
   variants: Variant[];

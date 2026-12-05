@@ -53,13 +53,6 @@ class ProductRequest extends FormRequest
 
             'short' => ['required', 'string', 'max:400'],
             'description' => ['required', 'string'],
-            'motif' => ['required', 'string', 'max:120'],
-            'motif_note' => ['required', 'string', 'max:255'],
-            'art_heading_lead' => ['required', 'string', 'max:120'],
-            'art_heading_tail' => ['required', 'string', 'max:120'],
-            'story' => ['required', 'string'],
-            'close_heading_lead' => ['required', 'string', 'max:120'],
-            'close_heading_tail' => ['required', 'string', 'max:120'],
 
             'collections' => ['array'],
             'collections.*' => ['integer', 'exists:collections,id'],

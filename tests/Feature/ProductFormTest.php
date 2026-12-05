@@ -28,13 +28,6 @@ function productPayload(array $overrides = []): array
         'threads' => 'Blue, silver, copper-rose',
         'short' => 'A short line.',
         'description' => 'A longer paragraph.',
-        'motif' => 'Grus',
-        'motif_note' => 'A note about the motif.',
-        'art_heading_lead' => 'The artwork',
-        'art_heading_tail' => 'behind it',
-        'story' => 'The story.',
-        'close_heading_lead' => 'Wear it',
-        'close_heading_tail' => 'well',
     ], $overrides);
 }
 
