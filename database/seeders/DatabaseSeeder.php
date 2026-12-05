@@ -15,6 +15,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call([
+            SettingsSeeder::class,
+            FaqSeeder::class,
+        ]);
+
         if (! app()->environment('production')) {
             User::query()->firstOrCreate(
                 ['email' => 'admin@example.com'],
