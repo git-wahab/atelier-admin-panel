@@ -57,6 +57,12 @@ it('zero-pads every design number to two digits', function () {
     );
 });
 
+it('stores every thread swatch as a six-digit hex colour', function () {
+    Product::pluck('dot_hex')->each(
+        fn (string $hex) => expect($hex)->toMatch('/^#[0-9A-Fa-f]{6}$/')
+    );
+});
+
 it('rebuilds the full name from its lead and tail', function () {
     Product::all()->each(
         fn (Product $product) => expect($product->headingMatchesName())->toBeTrue()

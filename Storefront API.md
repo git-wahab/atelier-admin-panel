@@ -112,7 +112,7 @@ render.
 
 | Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `q` | string | — | Substring match on name, number or slug |
+| `q` | string | — | Substring match on name, number, threads or slug |
 | `collection` | slug | — | Members of one collection |
 | `featured` | `1` | — | Featured products only. Any other value is ignored |
 | `sort` | enum | `position` | `position`, `newest`, `price_asc`, `price_desc` |
@@ -137,6 +137,9 @@ curl 'https://your-admin-host/api/v1/products?sort=price_desc&per_page=24'
             "nameLead": "Whispering Crane",
             "nameTail": "Bird",
             "number": "01",
+            "fleece": "Ivory",
+            "dot": "#C98763",
+            "threads": "Blue, silver, copper-rose",
             "short": "Two cranes in flight among cherry blossom, embroidered in blue, silver and copper-rose on ivory fleece.",
             "price": 12000,
             "currency": "USD",
@@ -163,7 +166,8 @@ curl 'https://your-admin-host/api/v1/products?sort=price_desc&per_page=24'
 ```
 
 `nameLead` and `nameTail` are the name already split for a two-line heading, so
-the layout does not have to guess the break from punctuation. Image dimensions
+the layout does not have to guess the break from punctuation. `dot` is the
+accent hex the storefront uses for that product's marker. Image dimensions
 travel with the source because the grid reserves the space before the file
 arrives — that is what `next/image` wants, and it is what stops the page
 reflowing as each image loads.
@@ -1110,6 +1114,9 @@ export type ProductCard = {
   nameLead: string;
   nameTail: string | null;
   number: string;
+  fleece: string;
+  dot: string;        // 7-char hex, e.g. "#C98763"
+  threads: string;
   short: string;
   price: Minor;
   currency: string;

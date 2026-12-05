@@ -29,8 +29,8 @@ it('lists published products in the card shape', function () {
     $card = $response->json('data.0');
 
     expect($card)->toHaveKeys([
-        'slug', 'name', 'nameLead', 'nameTail', 'number', 'short', 'price',
-        'currency',
+        'slug', 'name', 'nameLead', 'nameTail', 'number', 'fleece', 'dot',
+        'threads', 'short', 'price', 'currency',
         'isFeatured', 'inStock', 'hoodie',
     ]);
 
@@ -95,8 +95,8 @@ it('paginates with the storefronts own meta shape', function () {
 it('filters by collection, featured and search term', function () {
     $winter = Collection::factory()->create(['slug' => 'winter-capsule']);
 
-    $inside = Product::factory()->featured()->create(['name' => 'Whispering Crane Bird']);
-    $outside = Product::factory()->create(['name' => 'Peony Garden']);
+    $inside = Product::factory()->featured()->create(['threads' => 'Blue, silver']);
+    $outside = Product::factory()->create(['threads' => 'Peony pink']);
 
     $winter->products()->attach($inside, ['position' => 0]);
 
@@ -148,11 +148,8 @@ it('returns the full shape for one product, with related and collections resolve
     /* Related entries are cards, so the detail payload does not nest itself. */
     expect($data['related'][0])->not->toHaveKey('description');
 
-    /* The motif, the artwork and closing headings, and the materials were removed. */
-    expect($data)->not->toHaveKeys([
-        'motif', 'motifNote', 'story', 'artHeading', 'closeHeading',
-        'fleece', 'dot', 'threads',
-    ]);
+    /* The motif, the artwork section and the closing heading were removed. */
+    expect($data)->not->toHaveKeys(['motif', 'motifNote', 'story', 'artHeading', 'closeHeading']);
 });
 
 it('never sends a stock count to the storefront', function () {

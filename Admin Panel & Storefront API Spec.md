@@ -111,6 +111,9 @@ One row per design. Carries the product's own copy, which moves out of `lib/prod
 | `name_lead` | string(120) | Name minus its last words |
 | `name_tail` | string(60), nullable | Set in bronze italic by the heading |
 | `number` | string(8), unique | Design number, `01`; zero-padded |
+| `fleece` | string(60) | `Ivory`, `Charcoal` |
+| `dot_hex` | char(7) | Thread swatch; validated `/^#[0-9A-Fa-f]{6}$/` |
+| `threads` | string(160) | `Blue, silver, copper-rose` |
 | `price_minor` | unsignedInteger | Base price; a variant may override |
 | `short` | string(400) | Card copy and meta description |
 | `description` | text | Buy-panel paragraph |
@@ -361,6 +364,9 @@ Store in snake\_case, serialise in camelCase. A Laravel API Resource does the tr
 | `nameLead` | `products.name_lead` | Validation enforces `name_lead + ' ' + name_tail === name` |
 | `nameTail` | `products.name_tail` |  |
 | `number` | `products.number` |  |
+| `fleece` | `products.fleece` |  |
+| `dot` | `products.dot_hex` |  |
+| `threads` | `products.threads` |  |
 | `short` | `products.short` |  |
 | `description` | `products.description` |  |
 | `hoodie` | `product_images` where `role = 'hoodie'` | `{ src, alt }` |
@@ -614,7 +620,7 @@ The small payload is the point. With two products it was reasonable to return ev
 | `collection` | — | Collection slug; orders by the pivot's `position` instead of the product's |
 | `featured` | — | `1` returns only products with `is_featured` set |
 | `sort` | `position` | Also `newest` (`published_at` descending), `price_asc`, `price_desc` |
-| `q` | — | Matches `name`, `number` and `slug` |
+| `q` | — | Matches `name`, `number`, `threads` and `slug` |
 
 There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes are easier to cache, easier to type in TypeScript and easier to reason about than an arbitrary projection; if a third shape is ever genuinely needed, add a third endpoint rather than a query language.
 
@@ -627,6 +633,9 @@ There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes a
       "nameLead": "Whispering Crane",
       "nameTail": "Bird",
       "number": "01",
+      "fleece": "Ivory",
+      "dot": "#C98763",
+      "threads": "Blue, silver, copper-rose",
       "short": "Two cranes in flight among cherry blossom…",
       "price": 12000,
       "currency": "USD",
@@ -975,7 +984,7 @@ No charts in the first version. Four honest counts and a short list are more use
 
 ### Products
 
-**Index** — columns: thumbnail, number, name, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug` and `number`.
+**Index** — columns: thumbnail, number, name, fleece, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug`, `number` and `threads`.
 
 Drag-to-reorder stays, but scoped: it reorders rows within the current page, and is disabled whenever a search or a sort other than `position` is active, because dragging the third row of a filtered list has no defined meaning. For longer moves `position` is also editable as a number in the row. The same control appears on a collection's edit screen, where it writes the pivot's `position` instead of the product's.
 
@@ -989,6 +998,7 @@ Featuring is where the homepage's ceiling is enforced. Feature a product while t
 | --- | --- |
 | Identity | `slug`, `name`, `name_lead`, `name_tail`, `number`, `position`, `is_active`, `published_at` |
 | Commerce | `price_minor` (entered as a decimal, stored as minor units) |
+| Materials | `fleece`, `dot_hex` with a colour picker, `threads` |
 | Copy | `short`, `description` |
 | Placement | `is_featured`, collection membership (multi-select, each with its own position), related products (an ordered picker that excludes the product itself) |
 
