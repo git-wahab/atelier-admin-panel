@@ -13,8 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The small payload is the point. With two products it was reasonable to
  * return everything and let the homepage render from one request; at forty it
  * would ship long copy the grid never displays, on every cold render.
- * `description`, `pair`, `gallery`, `figures` and `variants` live only in the
- * full shape.
+ * `description`, `pair`, `gallery` and `variants` live only in the full shape.
  *
  * @mixin Product
  */
@@ -31,9 +30,6 @@ class ProductCardResource extends JsonResource
             'nameLead' => $this->name_lead,
             'nameTail' => $this->name_tail,
             'number' => $this->number,
-            'fleece' => $this->fleece,
-            'dot' => $this->dot_hex,
-            'threads' => $this->threads,
             'short' => $this->short,
             'price' => $this->price_minor,
             'currency' => (string) Setting::value('currency', 'USD'),

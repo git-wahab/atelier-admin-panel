@@ -41,7 +41,6 @@ class ProductResource extends JsonResource
 
             'variants' => ProductVariantResource::collection($this->activeVariants),
             'gallery' => ImageResource::collection($this->galleryImages),
-            'figures' => ProductFigureResource::collection($this->figureImages),
 
             'collections' => $this->collections->map(fn ($collection) => [
                 'slug' => $collection->slug,

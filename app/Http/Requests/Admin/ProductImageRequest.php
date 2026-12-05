@@ -2,17 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Enums\ImageRatio;
 use App\Enums\ImageRole;
 use App\Models\Product;
 use App\Models\ProductImage;
-use App\Support\FocalPoint;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Validator;
 
 /**
  * A product's images, saved as one set: the metadata of those already stored,
@@ -25,8 +21,8 @@ use Illuminate\Validation\Validator;
 class ProductImageRequest extends FormRequest
 {
     /**
-     * The product's stored images, read once: validation, the figure check and
-     * the row accessors all need them, and they cannot change mid-request.
+     * The product's stored images, read once: validation and the row
+     * accessors both need them, and they cannot change mid-request.
      *
      * @var Collection<int, ProductImage>|null
      */
@@ -64,11 +60,6 @@ class ProductImageRequest extends FormRequest
         return [
             'images' => ['array'],
             'images.*.alt' => ['required', 'string', 'max:255'],
-            'images.*.caption' => ['nullable', 'string', 'max:120'],
-            'images.*.note' => ['nullable', 'string', 'max:255'],
-            'images.*.ratio' => ['nullable', Rule::enum(ImageRatio::class)],
-            'images.*.focal_position' => ['nullable', Rule::in(FocalPoint::values())],
-            'images.*.is_plain' => ['boolean'],
             'images.*.position' => ['required', 'integer', 'min:0', 'max:32767'],
             'images.*.remove' => ['boolean'],
 
@@ -81,11 +72,6 @@ class ProductImageRequest extends FormRequest
              */
             'uploads.*.file' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
             'uploads.*.alt' => ['nullable', 'required_with:uploads.*.file', 'string', 'max:255'],
-            'uploads.*.caption' => ['nullable', 'string', 'max:120'],
-            'uploads.*.note' => ['nullable', 'string', 'max:255'],
-            'uploads.*.ratio' => ['nullable', Rule::enum(ImageRatio::class)],
-            'uploads.*.focal_position' => ['nullable', Rule::in(FocalPoint::values())],
-            'uploads.*.is_plain' => ['boolean'],
         ];
     }
 
@@ -111,34 +97,10 @@ class ProductImageRequest extends FormRequest
     {
         return [
             'images.*.alt' => 'description',
-            'images.*.caption' => 'caption',
-            'images.*.note' => 'note',
-            'images.*.ratio' => 'ratio',
-            'images.*.focal_position' => 'focal point',
             'images.*.position' => 'order',
             'uploads.*.file' => 'image',
             'uploads.*.alt' => 'description',
-            'uploads.*.caption' => 'caption',
-            'uploads.*.note' => 'note',
         ];
-    }
-
-    public function withValidator(Validator $validator): void
-    {
-        $validator->after(function (Validator $validator) {
-            // A figure's caption and note are what the section reads out
-            // beside it; a figure without them renders as a bare photograph.
-            foreach ($this->figureRows() as $key => $row) {
-                foreach (['caption', 'note'] as $required) {
-                    if (trim((string) ($row[$required] ?? '')) === '') {
-                        $validator->errors()->add(
-                            "{$key}.{$required}",
-                            'A figure needs both a caption and a note.',
-                        );
-                    }
-                }
-            }
-        });
     }
 
     /**
@@ -201,9 +163,7 @@ class ProductImageRequest extends FormRequest
     }
 
     /**
-     * The columns a form row writes. Everything a figure carries is kept for
-     * figures only: the other roles have the columns, but nothing reads them,
-     * and a caption on a gallery image would never be shown to anybody.
+     * The columns a form row writes.
      *
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
@@ -220,43 +180,7 @@ class ProductImageRequest extends FormRequest
             $attributes['position'] = (int) $row['position'];
         }
 
-        if ($role !== ImageRole::Figure) {
-            return $attributes;
-        }
-
-        return $attributes + [
-            'caption' => $this->blankToNull($row['caption'] ?? null),
-            'note' => $this->blankToNull($row['note'] ?? null),
-            'ratio' => $this->blankToNull($row['ratio'] ?? null),
-            'focal_position' => $this->blankToNull($row['focal_position'] ?? null),
-            'is_plain' => filter_var($row['is_plain'] ?? false, FILTER_VALIDATE_BOOLEAN),
-        ];
-    }
-
-    /**
-     * The rows that must carry a caption and a note: a stored figure that is
-     * not on its way out, and a figure being added.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    private function figureRows(): array
-    {
-        $rows = [];
-
-        foreach ((array) $this->input('images', []) as $id => $row) {
-            $image = $this->images()->get((int) $id);
-            $isLeaving = filter_var($row['remove'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
-            if ($image?->role === ImageRole::Figure && ! $isLeaving) {
-                $rows["images.{$id}"] = (array) $row;
-            }
-        }
-
-        if ($this->file('uploads.figure.file') !== null) {
-            $rows['uploads.figure'] = (array) $this->input('uploads.figure', []);
-        }
-
-        return $rows;
+        return $attributes;
     }
 
     /**
@@ -265,10 +189,5 @@ class ProductImageRequest extends FormRequest
     private function images(): EloquentCollection
     {
         return $this->images ??= $this->product()->images()->get()->keyBy('id');
-    }
-
-    private function blankToNull(mixed $value): mixed
-    {
-        return $value === '' ? null : $value;
     }
 }

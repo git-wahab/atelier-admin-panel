@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\ImageRatio;
 use App\Enums\ImageRole;
 use App\Models\Product;
 use App\Models\ProductImage;
@@ -31,12 +30,13 @@ function imageRow(ProductImage $image, array $overrides = []): array
 
 it('groups a product&rsquo;s images by role', function () {
     ProductImage::factory()->for($this->product)->hoodie()->create(['alt' => 'The front of it']);
-    ProductImage::factory()->for($this->product)->figure()->create(['alt' => 'A sleeve detail']);
+    ProductImage::factory()->for($this->product)->gallery()->create(['alt' => 'A sleeve detail']);
 
     $this->get(route('admin.products.edit', $this->product))
         ->assertOk()
         ->assertSee('Hoodie')
-        ->assertSee('Figures')
+        ->assertSee('Gallery')
+        ->assertDontSee('Figures')
         ->assertSee('The front of it')
         ->assertSee('A sleeve detail');
 });
@@ -110,74 +110,6 @@ it('refuses a file that is not an image', function () {
     ])->assertSessionHasErrors('uploads.gallery.file');
 });
 
-it('saves a figure&rsquo;s caption, note, ratio, focal point and ground', function () {
-    $figure = ProductImage::factory()->for($this->product)->figure()->create();
-
-    $this->put(route('admin.products.images', $this->product), [
-        'images' => [
-            $figure->id => imageRow($figure, [
-                'alt' => 'The crane in flight',
-                'caption' => '2 · the crane',
-                'note' => 'Stitched in copper-rose.',
-                'ratio' => '4/5',
-                'focal_position' => '50% 0%',
-                'is_plain' => '1',
-                'position' => 3,
-            ]),
-        ],
-    ])->assertRedirect()->assertSessionHasNoErrors();
-
-    expect($figure->fresh())
-        ->alt->toBe('The crane in flight')
-        ->caption->toBe('2 · the crane')
-        ->note->toBe('Stitched in copper-rose.')
-        ->ratio->toBe(ImageRatio::FourByFive)
-        ->focal_position->toBe('50% 0%')
-        ->is_plain->toBeTrue()
-        ->position->toBe(3);
-});
-
-it('needs both a caption and a note on a figure', function () {
-    $figure = ProductImage::factory()->for($this->product)->figure()->create();
-
-    $this->put(route('admin.products.images', $this->product), [
-        'images' => [$figure->id => imageRow($figure, ['caption' => '', 'note' => ''])],
-    ])
-        ->assertSessionHasErrors("images.{$figure->id}.caption")
-        ->assertSessionHasErrors("images.{$figure->id}.note");
-});
-
-it('needs a caption and a note on a figure being added', function () {
-    $this->put(route('admin.products.images', $this->product), [
-        'uploads' => [
-            'figure' => [
-                'file' => UploadedFile::fake()->image('plate.jpg'),
-                'alt' => 'A sleeve',
-                'caption' => '',
-                'note' => '',
-            ],
-        ],
-    ])->assertSessionHasErrors(['uploads.figure.caption', 'uploads.figure.note']);
-
-    expect($this->product->images()->count())->toBe(0);
-});
-
-/*
- * The columns exist on every row, but only a figure's are read. The stored role
- * decides which a row may write, not which fields a request carried.
- */
-it('will not write a caption onto a gallery image', function () {
-    $gallery = ProductImage::factory()->for($this->product)->gallery()->create();
-
-    $this->put(route('admin.products.images', $this->product), [
-        'images' => [
-            $gallery->id => imageRow($gallery, ['caption' => 'Smuggled in', 'is_plain' => '1']),
-        ],
-    ])->assertRedirect();
-
-    expect($gallery->fresh())->caption->toBeNull()->is_plain->toBeFalse();
-});
-
 it('removes a ticked image and its file', function () {
     $image = ProductImage::factory()->for($this->product)->gallery()->create([
         'path' => 'products/whispering-crane-bird/going.jpg',
@@ -217,25 +149,19 @@ it('ignores a row keyed to another product&rsquo;s image', function () {
     expect($other->fresh())->not->toBeNull()->and($other->fresh()->alt)->toBe('Not ours');
 });
 
-it('refuses a focal point that is not one of the nine', function () {
-    $figure = ProductImage::factory()->for($this->product)->figure()->create();
-
+/*
+ * Figures were removed. A form or script still sending one must not bring the
+ * role back in through the upload slots.
+ */
+it('ignores an upload sent under the old figure role', function () {
     $this->put(route('admin.products.images', $this->product), [
-        'images' => [$figure->id => imageRow($figure, ['focal_position' => '50% 20%'])],
-    ])->assertSessionHasErrors("images.{$figure->id}.focal_position");
-});
+        'uploads' => [
+            'figure' => [
+                'file' => UploadedFile::fake()->image('plate.jpg', 600, 800),
+                'alt' => 'A plate',
+            ],
+        ],
+    ])->assertRedirect();
 
-it('offers the focal point as nine fixed places, never as a typed pair', function () {
-    ProductImage::factory()->for($this->product)->figure()->create();
-
-    $content = $this->get(route('admin.products.edit', $this->product))->getContent();
-
-    expect($content)
-        ->toContain('value="0% 0%"')
-        ->toContain('value="50% 50%"')
-        ->toContain('value="100% 100%"')
-        ->toContain('Bottom right');
-
-    // Nine places plus the one that clears it.
-    expect(substr_count($content, 'focal_position]"'))->toBe(10);
+    expect($this->product->images()->count())->toBe(0);
 });

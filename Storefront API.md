@@ -104,15 +104,15 @@ minute**.
 ### `GET /products`
 
 The catalogue, paginated, as cards. Card fields only — `description`,
-`variants`, `gallery` and `figures` live in the single-product shape. With
-forty products the full shape would ship long copy the grid never displays, on
-every cold render.
+`variants` and `gallery` live in the single-product shape. With forty products
+the full shape would ship long copy the grid never displays, on every cold
+render.
 
 **Query parameters**
 
 | Parameter | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `q` | string | — | Substring match on name, number, threads or slug |
+| `q` | string | — | Substring match on name, number or slug |
 | `collection` | slug | — | Members of one collection |
 | `featured` | `1` | — | Featured products only. Any other value is ignored |
 | `sort` | enum | `position` | `position`, `newest`, `price_asc`, `price_desc` |
@@ -137,9 +137,6 @@ curl 'https://your-admin-host/api/v1/products?sort=price_desc&per_page=24'
             "nameLead": "Whispering Crane",
             "nameTail": "Bird",
             "number": "01",
-            "fleece": "Ivory",
-            "dot": "#C98763",
-            "threads": "Blue, silver, copper-rose",
             "short": "Two cranes in flight among cherry blossom, embroidered in blue, silver and copper-rose on ivory fleece.",
             "price": 12000,
             "currency": "USD",
@@ -166,8 +163,7 @@ curl 'https://your-admin-host/api/v1/products?sort=price_desc&per_page=24'
 ```
 
 `nameLead` and `nameTail` are the name already split for a two-line heading, so
-the layout does not have to guess the break from punctuation. `dot` is the
-accent hex the storefront uses for that product's marker. Image dimensions
+the layout does not have to guess the break from punctuation. Image dimensions
 travel with the source because the grid reserves the space before the file
 arrives — that is what `next/image` wants, and it is what stops the page
 reflowing as each image loads.
@@ -211,17 +207,6 @@ curl 'https://your-admin-host/api/v1/products/whispering-crane-bird'
                 "alt": "Left sleeve embroidery",
                 "width": 600,
                 "height": 1480
-            }
-        ],
-        "figures": [
-            {
-                "src": "https://your-admin-host/storage/products/crane-art-left.webp",
-                "alt": "Left sleeve artwork",
-                "caption": "1 · The artwork",
-                "note": "One sleeve, drawn flat.",
-                "ratio": "3/4",
-                "plain": true,
-                "position": null
             }
         ],
         "collections": [{ "slug": "winter-weights", "name": "Winter Weights" }],
@@ -1125,9 +1110,6 @@ export type ProductCard = {
   nameLead: string;
   nameTail: string | null;
   number: string;
-  fleece: string;
-  dot: string;        // 7-char hex, e.g. "#C98763"
-  threads: string;
   short: string;
   price: Minor;
   currency: string;
@@ -1138,23 +1120,12 @@ export type ProductCard = {
 
 export type Variant = { size: string; inStock: boolean; price: Minor };
 
-export type Figure = {
-  src: string;
-  alt: string;
-  caption: string | null;
-  note: string | null;
-  ratio: '3/4' | '1/1' | '4/5' | null;
-  plain: boolean;
-  position: string | null;
-};
-
 export type Product = ProductCard & {
   description: string;
   pair: string | null;
   sizes: string[];
   variants: Variant[];
   gallery: Image[];
-  figures: Figure[];
   collections: { slug: string; name: string }[];
   related: ProductCard[];
 };

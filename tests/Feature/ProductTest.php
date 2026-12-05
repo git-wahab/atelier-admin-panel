@@ -105,12 +105,12 @@ it('refuses two variants of the same size on one product', function () {
         ->toThrow(QueryException::class);
 });
 
-it('searches name, number and threads', function () {
-    Product::factory()->create(['name' => 'Whispering Crane Bird', 'threads' => 'Blue, silver, copper-rose']);
-    Product::factory()->create(['name' => 'Midnight Bloom', 'threads' => 'Violet, lilac, sage green']);
+it('searches name, number and slug', function () {
+    Product::factory()->create(['name' => 'Whispering Crane Bird', 'slug' => 'whispering-crane-bird']);
+    Product::factory()->create(['name' => 'Midnight Bloom', 'slug' => 'midnight-bloom']);
 
     expect(Product::search('crane')->count())->toBe(1)
-        ->and(Product::search('lilac')->count())->toBe(1)
+        ->and(Product::search('midnight-bloom')->count())->toBe(1)
         ->and(Product::search('nothing here')->count())->toBe(0);
 });
 

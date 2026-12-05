@@ -4,7 +4,7 @@
     /*
      * Grouped by role, because role is what decides where an image appears and
      * the only grouping anybody looking at this screen has in mind. Order is
-     * per role, so a gallery drag cannot disturb the figures.
+     * per role, so dragging in one group cannot disturb another.
      */
     $groups = [
         ImageRole::Hoodie->value => [
@@ -18,10 +18,6 @@
         ImageRole::Gallery->value => [
             'label' => 'Gallery',
             'help' => 'The strip under the buy panel, in the order set here.',
-        ],
-        ImageRole::Figure->value => [
-            'label' => 'Figures',
-            'help' => 'The artwork section’s plates. Each carries a caption and a note, and may name its own ratio and focal point.',
         ],
     ];
 
@@ -77,15 +73,10 @@
                     />
                 @endif
 
-                {{--
-                    Ratio, focal point and whether the ground is white are set on
-                    the stored image rather than asked for here: none of them can
-                    be judged before the photograph is on screen.
-                --}}
                 <div class="space-y-3 border-t border-admin-border pt-4">
                     <x-admin.field
                         :name="'uploads['.$role.'][file]'"
-                        :label="'Add '.($role === ImageRole::Figure->value ? 'a figure' : 'an image')"
+                        label="Add an image"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         help="JPEG, PNG or WebP, up to 8 MB. Its dimensions are read from the file."
@@ -96,23 +87,6 @@
                         label="Description of the new image"
                         maxlength="255"
                     />
-
-                    @if ($role === ImageRole::Figure->value)
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <x-admin.field
-                                :name="'uploads['.$role.'][caption]'"
-                                label="Caption"
-                                maxlength="120"
-                                help="Needed once a file is chosen."
-                            />
-                            <x-admin.field
-                                :name="'uploads['.$role.'][note]'"
-                                label="Note"
-                                maxlength="255"
-                                help="Needed once a file is chosen."
-                            />
-                        </div>
-                    @endif
                 </div>
             </x-admin.card>
         @endforeach

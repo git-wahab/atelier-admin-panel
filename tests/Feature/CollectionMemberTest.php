@@ -223,8 +223,8 @@ it('reads back what the product end wrote, and writes what it reads', function (
 
     $this->put(route('admin.products.update', $product), [
         ...$product->only([
-            'name', 'name_lead', 'name_tail', 'number', 'position', 'fleece',
-            'dot_hex', 'threads', 'short', 'description',
+            'name', 'name_lead', 'name_tail', 'number', 'position', 'short',
+            'description',
         ]),
         'price' => '120.00',
         'is_active' => '1',
