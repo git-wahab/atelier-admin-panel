@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ContactMessageHandleController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DiscountCodeController;
 use App\Http\Controllers\Admin\FaqController;
+use App\Http\Controllers\Admin\OrderConfirmationController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\OrderNoteController;
 use App\Http\Controllers\Admin\OrderTransitionController;
@@ -76,6 +77,14 @@ Route::middleware(['auth', EnsureStaffIsActive::class])->prefix('admin')->name('
     Route::post('orders/{order}/cancel', [OrderTransitionController::class, 'cancel'])->name('orders.cancel');
     Route::post('orders/{order}/refund', [OrderTransitionController::class, 'refund'])->name('orders.refund');
     Route::put('orders/{order}/note', OrderNoteController::class)->name('orders.note');
+
+    /*
+     * Not a status change, which is why it sits outside the block above: an
+     * order in any state can have its confirmation sent again, and the screen
+     * offers it even where no transition is left.
+     */
+    Route::post('orders/{order}/confirmation', OrderConfirmationController::class)
+        ->name('orders.confirmation');
 
     /*
      * Read and mark handled, and nothing else: a message is a record of what

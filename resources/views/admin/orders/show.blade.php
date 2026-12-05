@@ -38,20 +38,24 @@
     </x-slot:header>
 
     {{--
-        Only the moves that are legal from here. The model rejects the rest
-        whatever the screen renders — a state machine guarded by which buttons
-        appear is not guarded at all — so this is convenience, not the rule.
+        Of the status moves, only the ones that are legal from here. The model
+        rejects the rest whatever the screen renders — a state machine guarded
+        by which buttons appear is not guarded at all — so that gate is
+        convenience, not the rule.
+
+        The row also holds resending the confirmation, which is not a move and
+        is therefore always offered; its own comment below says why.
     --}}
     <section class="mb-6">
         <h2 class="sr-only">Actions</h2>
 
-        @if ($allowed === [])
-            <p class="text-sm text-admin-muted">
-                An order that is {{ \Illuminate\Support\Str::lower($order->status->label()) }}
-                is finished: there is no status left to move it to.
-            </p>
-        @else
-            <div class="flex flex-wrap items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+            @if ($allowed === [])
+                <p class="text-sm text-admin-muted">
+                    An order that is {{ \Illuminate\Support\Str::lower($order->status->label()) }}
+                    is finished: there is no status left to move it to.
+                </p>
+            @else
                 @if ($can(OrderStatus::Paid))
                     <form method="POST" action="{{ route('admin.orders.pay', $order) }}">
                         @csrf
@@ -120,8 +124,28 @@
                         <x-admin.field name="cancel_note" label="Note" type="textarea" rows="2" maxlength="500" />
                     </x-admin.confirm>
                 @endif
-            </div>
-        @endif
+            @endif
+
+            {{-- Outside the transition gate on purpose: resending is not a
+                 status change, so a finished order must still offer it. It is
+                 the most common thing support is asked for, and a dialog in
+                 front of it would be friction on the one action that wants
+                 none. --}}
+            <form method="POST" action="{{ route('admin.orders.confirmation', $order) }}">
+                @csrf
+                <x-admin.button variant="quiet" type="submit">Resend confirmation</x-admin.button>
+            </form>
+
+            @if ($order->confirmation_sent_at)
+                <p class="text-sm text-admin-muted">
+                    Last sent
+                    {{-- The full stop sits against the time, or Blade's newline
+                         lands between them and reads as a stray gap. --}}
+                    <time datetime="{{ $order->confirmation_sent_at->toIso8601String() }}"
+                    >{{ $order->confirmation_sent_at->format('j M Y, H:i') }}</time>.
+                </p>
+            @endif
+        </div>
     </section>
 
     <div class="grid gap-6 xl:grid-cols-3">

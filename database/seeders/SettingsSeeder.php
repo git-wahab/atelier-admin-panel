@@ -55,6 +55,13 @@ class SettingsSeeder extends Seeder
             // have paid and a shop waiting for money.
             ['payment_instructions', 'We will email you payment details within one working day.', SettingCast::String, 'commerce'],
 
+            // Where the shipped email's tracking button points. A list of
+            // carrier URLs held in code is a thing that rots: the URLs change,
+            // the shop switches courier, and the mail quietly links somewhere
+            // wrong. Empty means the mail prints the carrier and number
+            // without a link, which is still enough to look it up.
+            ['tracking_url_template', '', SettingCast::String, 'commerce'],
+
             // Notes. note_embroidery and note_fabric feed the "what every
             // piece has in common" panel that replaces the two-column
             // comparison table.

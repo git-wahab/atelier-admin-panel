@@ -67,6 +67,7 @@ class Setting extends Model
         'low_stock_threshold' => 'Low stock threshold',
         'featured_limit' => 'Featured on the homepage',
         'payment_instructions' => 'How to pay',
+        'tracking_url_template' => 'Tracking link',
 
         'note_shipping' => 'Shipping',
         'note_returns' => 'Returns',

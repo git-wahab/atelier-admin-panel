@@ -73,5 +73,15 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('discount-validate', fn (Request $request) => Limit::perMinute(20)
             ->by('discount:'.ClientFingerprint::limiterKey($request)));
+
+        /*
+         * Looser than the writes and tighter than the catalogue's pool. The
+         * cart page calls this on mount and again whenever a line changes, so
+         * a real shopping session makes a dozen or so calls — but each one is
+         * uncacheable and does its own queries, so it cannot draw on the 120 a
+         * minute that a CDN mostly absorbs on the shop's behalf.
+         */
+        RateLimiter::for('cart-reconcile', fn (Request $request) => Limit::perMinute(30)
+            ->by('cart:'.ClientFingerprint::limiterKey($request)));
     }
 }

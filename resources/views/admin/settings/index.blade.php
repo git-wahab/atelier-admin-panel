@@ -106,6 +106,7 @@
                                     'shipping_flat_minor' => 'In minor units, so '.Money::symbol().'4.50 is 450.',
                                     'default_sizes' => 'One size to a line, in the order the picker shows them.',
                                     'currency_symbol' => 'Put in front of every amount the panel and the storefront print.',
+                                    'tracking_url_template' => 'The carrier\'s tracking page, with {number} where the number goes. Leave empty for no link.',
                                     default => null,
                                 }"
                             />
