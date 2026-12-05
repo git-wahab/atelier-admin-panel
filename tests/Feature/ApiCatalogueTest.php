@@ -14,8 +14,8 @@ use function Pest\Laravel\getJson;
  *
  * Most of these assert on what is *absent* as much as what is present. The
  * whole reason the catalogue has two fixed shapes is that the card one stays
- * small, and a card that quietly grows a `story` field is a regression nobody
- * notices until a cold render ships a megabyte.
+ * small, and a card that quietly grows a `description` field is a regression
+ * nobody notices until a cold render ships a megabyte.
  */
 it('lists published products in the card shape', function () {
     Product::factory()->withStandardSizes()->withRequiredImages()->create([
@@ -29,8 +29,8 @@ it('lists published products in the card shape', function () {
     $card = $response->json('data.0');
 
     expect($card)->toHaveKeys([
-        'slug', 'name', 'nameLead', 'nameTail', 'number', 'fleece', 'dot',
-        'threads', 'short', 'motif', 'motifNote', 'price', 'currency',
+        'slug', 'name', 'nameLead', 'nameTail', 'number', 'short', 'price',
+        'currency',
         'isFeatured', 'inStock', 'hoodie',
     ]);
 
@@ -46,8 +46,7 @@ it('keeps the long copy out of the card shape', function () {
     $card = getJson('/api/v1/products')->assertOk()->json('data.0');
 
     expect($card)->not->toHaveKeys([
-        'description', 'story', 'artHeading', 'closeHeading', 'pair',
-        'gallery', 'figures', 'variants', 'related',
+        'description', 'pair', 'gallery', 'variants', 'related',
     ]);
 });
 
@@ -96,8 +95,8 @@ it('paginates with the storefronts own meta shape', function () {
 it('filters by collection, featured and search term', function () {
     $winter = Collection::factory()->create(['slug' => 'winter-capsule']);
 
-    $inside = Product::factory()->featured()->create(['motif' => 'Cranes and blossom']);
-    $outside = Product::factory()->create(['motif' => 'Peonies']);
+    $inside = Product::factory()->featured()->create(['name' => 'Whispering Crane Bird']);
+    $outside = Product::factory()->create(['name' => 'Peony Garden']);
 
     $winter->products()->attach($inside, ['position' => 0]);
 
@@ -107,7 +106,7 @@ it('filters by collection, featured and search term', function () {
     expect(getJson('/api/v1/products?featured=1')->collect('data')->pluck('slug')->all())
         ->toBe([$inside->slug]);
 
-    expect(getJson('/api/v1/products?q=Peonies')->collect('data')->pluck('slug')->all())
+    expect(getJson('/api/v1/products?q=Peony')->collect('data')->pluck('slug')->all())
         ->toBe([$outside->slug]);
 });
 
@@ -139,16 +138,21 @@ it('returns the full shape for one product, with related and collections resolve
     $data = getJson('/api/v1/products/whispering-crane-bird')->assertOk()->json('data');
 
     expect($data['description'])->not->toBeNull()
-        ->and($data['story'])->not->toBeNull()
-        ->and($data['artHeading'])->toBeArray()
         ->and($data['pair'])->toBeString()
         ->and($data['sizes'])->toBe(['XS', 'S', 'M', 'L', 'XL'])
         ->and($data['variants'][0])->toHaveKeys(['size', 'inStock', 'price'])
         ->and($data['collections'])->toBe([['slug' => 'winter-capsule', 'name' => 'Winter Capsule']])
-        ->and($data['related'][0]['slug'])->toBe('midnight-bloom');
+        ->and($data['related'][0]['slug'])->toBe('midnight-bloom')
+        ->and($data)->not->toHaveKey('figures');
 
     /* Related entries are cards, so the detail payload does not nest itself. */
-    expect($data['related'][0])->not->toHaveKey('story');
+    expect($data['related'][0])->not->toHaveKey('description');
+
+    /* The motif, the artwork and closing headings, and the materials were removed. */
+    expect($data)->not->toHaveKeys([
+        'motif', 'motifNote', 'story', 'artHeading', 'closeHeading',
+        'fleece', 'dot', 'threads',
+    ]);
 });
 
 it('never sends a stock count to the storefront', function () {

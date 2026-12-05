@@ -16,10 +16,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use InvalidArgumentException;
 
 #[Fillable([
-    'slug', 'name', 'name_lead', 'name_tail', 'number', 'fleece', 'dot_hex',
-    'threads', 'price_minor', 'short', 'description', 'motif', 'motif_note',
-    'art_heading_lead', 'art_heading_tail', 'story', 'close_heading_lead',
-    'close_heading_tail', 'position', 'is_active', 'is_featured', 'published_at',
+    'slug', 'name', 'name_lead', 'name_tail', 'number', 'price_minor', 'short',
+    'description', 'position', 'is_active', 'is_featured', 'published_at',
 ])]
 class Product extends Model
 {
@@ -84,12 +82,6 @@ class Product extends Model
         return $this->images()->where('role', ImageRole::Gallery);
     }
 
-    /** @return HasMany<ProductImage, $this> */
-    public function figureImages(): HasMany
-    {
-        return $this->images()->where('role', ImageRole::Figure);
-    }
-
     /** @return BelongsToMany<Collection, $this> */
     public function collections(): BelongsToMany
     {
@@ -147,8 +139,6 @@ class Product extends Model
         $query->where(function (Builder $query) use ($like) {
             $query->where('name', 'like', $like)
                 ->orWhere('number', 'like', $like)
-                ->orWhere('motif', 'like', $like)
-                ->orWhere('threads', 'like', $like)
                 ->orWhere('slug', 'like', $like);
         });
     }

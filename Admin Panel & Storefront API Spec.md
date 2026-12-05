@@ -111,19 +111,9 @@ One row per design. Carries the product's own copy, which moves out of `lib/prod
 | `name_lead` | string(120) | Name minus its last words |
 | `name_tail` | string(60), nullable | Set in bronze italic by the heading |
 | `number` | string(8), unique | Design number, `01`; zero-padded |
-| `fleece` | string(60) | `Ivory`, `Charcoal` |
-| `dot_hex` | char(7) | Thread swatch; validated `/^#[0-9A-Fa-f]{6}$/` |
-| `threads` | string(160) | `Blue, silver, copper-rose` |
 | `price_minor` | unsignedInteger | Base price; a variant may override |
 | `short` | string(400) | Card copy and meta description |
 | `description` | text | Buy-panel paragraph |
-| `motif` | string(120) | Facts strip value |
-| `motif_note` | string(255) | Facts strip note |
-| `art_heading_lead` | string(120) |  |
-| `art_heading_tail` | string(120) |  |
-| `story` | text | Artwork section body |
-| `close_heading_lead` | string(120) |  |
-| `close_heading_tail` | string(120) |  |
 | `position` | smallInteger, default 0 | Order within a listing |
 | `is_active` | boolean, default true | False hides it from the API |
 | `is_featured` | boolean, default false | Picks the design out for the homepage |
@@ -161,19 +151,14 @@ Every image a product page renders, distinguished by `role` rather than by separ
 | --- | --- | --- |
 | `id` | bigIncrements |  |
 | `product_id` | foreignId, cascade on delete |  |
-| `role` | enum | `hoodie`, `pair`, `gallery`, `figure` |
+| `role` | enum | `hoodie`, `pair`, `gallery` |
 | `path` | string(255) | Storage path, served from `public/storage` or a CDN |
 | `alt` | string(255) | Required unless the image is decorative |
-| `caption` | string(120), nullable | `figure` only; `1 · The artwork` |
-| `note` | string(255), nullable | `figure` only |
-| `ratio` | enum, nullable | `3/4`, `1/1`, `4/5` |
-| `focal_position` | string(16), nullable | CSS pair, `50% 20%` |
-| `is_plain` | boolean, default false | White-ground artwork on a light panel |
 | `width` / `height` | unsignedSmallInteger, nullable | Intrinsic size, so `next/image` reserves space |
 | `position` | smallInteger | Order within its role |
 | `created_at` / `updated_at` | timestamps |  |
 
-Indexes: `(product_id, role, position)`. Validation enforces exactly one `hoodie` and one `pair` per product, and `caption` plus `note` present on every `figure`.
+Indexes: `(product_id, role, position)`. Validation enforces exactly one `hoodie` and one `pair` per product.
 
 ### collections
 
@@ -376,40 +361,22 @@ Store in snake\_case, serialise in camelCase. A Laravel API Resource does the tr
 | `nameLead` | `products.name_lead` | Validation enforces `name_lead + ' ' + name_tail === name` |
 | `nameTail` | `products.name_tail` |  |
 | `number` | `products.number` |  |
-| `fleece` | `products.fleece` |  |
-| `dot` | `products.dot_hex` |  |
-| `threads` | `products.threads` |  |
 | `short` | `products.short` |  |
 | `description` | `products.description` |  |
-| `motif` | `products.motif` |  |
-| `motifNote` | `products.motif_note` |  |
-| `artHeading` | `art_heading_lead`, `art_heading_tail` | Serialised as a two-element array |
-| `story` | `products.story` |  |
-| `closeHeading` | `close_heading_lead`, `close_heading_tail` | Two-element array |
 | `hoodie` | `product_images` where `role = 'hoodie'` | `{ src, alt }` |
 | `pair` | `product_images` where `role = 'pair'` | A bare path string, as today |
 | `gallery` | `product_images` where `role = 'gallery'` | Ordered by `position` |
-| `figures` | `product_images` where `role = 'figure'` | Ordered by `position` |
 | `price` *(new)* | `products.price_minor` | Sent as minor units; see below |
 | `variants` *(new)* | `product_variants` | Replaces the global `sizes` array |
 
-The two heading pairs are split into `_lead` and `_tail` columns rather than stored as JSON. They are always exactly two parts, the admin form wants two inputs, and a JSON column would make that validation harder than it needs to be.
-
 ### Image serialisation
 
-`gallery` entries serialise as `Img`, `figures` as `Figure`, matching the current types:
+`gallery` entries serialise as `Img`:
 
-| TypeScript field | Column | Applies to |
-| --- | --- | --- |
-| `src` | `path`, resolved to a full URL | All roles |
-| `alt` | `alt` | All roles |
-| `position` | `focal_position` | Omitted when null |
-| `caption` | `caption` | `figure` only |
-| `note` | `note` | `figure` only |
-| `ratio` | `ratio` | `figure` only |
-| `plain` | `is_plain` | Omitted when false |
-
-`position` and `plain` are omitted from the JSON when unset rather than sent as `null`, because the current types declare them optional and the components already supply defaults: `Photo` falls back to `50% 25%`, and `ProductGallery` to `50% 25%` for its main image.
+| TypeScript field | Column |
+| --- | --- |
+| `src` | `path`, resolved to a full URL |
+| `alt` | `alt` |
 
 ### Prices and variants
 
@@ -636,7 +603,7 @@ Order lookup is a `POST` even though it only reads. The request carries an email
 
 Returns active, published products ordered by `position`, paginated. Each entry carries only what a card needs — enough to render the collection grid, a collection page or the homepage pick, and nothing more.
 
-The small payload is the point. With two products it was reasonable to return everything and let the homepage render from a single request; at forty it would ship most of a megabyte of story copy that the grid never displays, on every cold render. So there are two fixed shapes: the **card** shape below, and the **full** shape from `GET /products/{slug}`. `description`, `story`, `artHeading`, `closeHeading`, `pair`, `gallery`, `figures` and `variants` appear only in the full shape.
+The small payload is the point. With two products it was reasonable to return everything and let the homepage render from a single request; at forty it would ship long copy that the grid never displays, on every cold render. So there are two fixed shapes: the **card** shape below, and the **full** shape from `GET /products/{slug}`. `description`, `pair`, `gallery` and `variants` appear only in the full shape.
 
 `inStock` is rolled up from the product's variants so a card can be marked sold out without carrying the variant array.
 
@@ -647,7 +614,7 @@ The small payload is the point. With two products it was reasonable to return ev
 | `collection` | — | Collection slug; orders by the pivot's `position` instead of the product's |
 | `featured` | — | `1` returns only products with `is_featured` set |
 | `sort` | `position` | Also `newest` (`published_at` descending), `price_asc`, `price_desc` |
-| `q` | — | Matches `name`, `number`, `motif` and `threads` |
+| `q` | — | Matches `name`, `number` and `slug` |
 
 There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes are easier to cache, easier to type in TypeScript and easier to reason about than an arbitrary projection; if a third shape is ever genuinely needed, add a third endpoint rather than a query language.
 
@@ -660,12 +627,7 @@ There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes a
       "nameLead": "Whispering Crane",
       "nameTail": "Bird",
       "number": "01",
-      "fleece": "Ivory",
-      "dot": "#C98763",
-      "threads": "Blue, silver, copper-rose",
       "short": "Two cranes in flight among cherry blossom…",
-      "motif": "Cranes and blossom",
-      "motifNote": "Two cranes, facing each other across the body.",
       "price": 12000,
       "currency": "USD",
       "isFeatured": true,
@@ -685,7 +647,7 @@ There is no `fields` parameter and no sparse-fieldset scheme. Two fixed shapes a
 
 ### GET /products/{slug}
 
-The card object plus every field the detail page uses: `description`, `story`, `artHeading`, `closeHeading`, `pair`, `gallery`, `figures`, `variants`, and the product's own `sizes` in picker order. It also carries `related` — already resolved, card-shaped — and the `collections` the product belongs to, so the page still needs exactly one request. Returns `404` for an unknown, inactive or unpublished slug, which is what `generateStaticParams` and `notFound()` already expect.
+The card object plus every field the detail page uses: `description`, `pair`, `gallery`, `variants`, and the product's own `sizes` in picker order. It also carries `related` — already resolved, card-shaped — and the `collections` the product belongs to, so the page still needs exactly one request. Returns `404` for an unknown, inactive or unpublished slug, which is what `generateStaticParams` and `notFound()` already expect.
 
 Every card field repeats here and is left out below for brevity; what follows is the delta.
 
@@ -694,9 +656,6 @@ Every card field repeats here and is left out below for brevity; what follows is
   "data": {
     "slug": "whispering-crane-bird",
     "description": "Two cranes in flight…",
-    "story": "A pair of cranes lifts through branches…",
-    "artHeading": ["Two cranes,", "mirrored."],
-    "closeHeading": ["Every feather,", "in thread."],
     "pair": "https://…/crane-pair.webp",
     "sizes": ["XS", "S", "M", "L", "XL"],
     "variants": [
@@ -706,24 +665,6 @@ Every card field repeats here and is left out below for brevity; what follows is
     "gallery": [
       { "src": "https://…/crane-hoodie.jpg", "alt": "The hoodie, front" },
       { "src": "https://…/crane-sleeve-left.jpg", "alt": "Left sleeve embroidery" }
-    ],
-    "figures": [
-      {
-        "src": "https://…/crane-pair.webp",
-        "alt": "Artwork, both sleeves",
-        "caption": "1 · The artwork",
-        "note": "Both sleeves, drawn flat.",
-        "ratio": "3/4",
-        "plain": true
-      },
-      {
-        "src": "https://…/crane-sleeve-right.jpg",
-        "alt": "Sleeve stitched",
-        "caption": "2 · On the sleeve",
-        "note": "The same cranes in thread, from cuff to shoulder.",
-        "ratio": "3/4",
-        "position": "50% 20%"
-      }
     ],
     "collections": [
       { "slug": "winter-capsule", "name": "Winter Capsule" }
@@ -1034,7 +975,7 @@ No charts in the first version. Four honest counts and a short list are more use
 
 ### Products
 
-**Index** — columns: thumbnail, number, name, fleece, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug`, `number` and `motif`.
+**Index** — columns: thumbnail, number, name, price, total stock across variants, featured flag, active flag, position. Paginated at 50, with every filter held in the query string so a filtered view is a URL someone can send to a colleague. Filters: active or inactive, featured, collection, in stock or out of stock, and a search box matching `name`, `slug` and `number`.
 
 Drag-to-reorder stays, but scoped: it reorders rows within the current page, and is disabled whenever a search or a sort other than `position` is active, because dragging the third row of a filtered list has no defined meaning. For longer moves `position` is also editable as a number in the row. The same control appears on a collection's edit screen, where it writes the pivot's `position` instead of the product's.
 
@@ -1048,8 +989,7 @@ Featuring is where the homepage's ceiling is enforced. Feature a product while t
 | --- | --- |
 | Identity | `slug`, `name`, `name_lead`, `name_tail`, `number`, `position`, `is_active`, `published_at` |
 | Commerce | `price_minor` (entered as a decimal, stored as minor units) |
-| Materials | `fleece`, `dot_hex` with a colour picker, `threads` |
-| Copy | `short`, `description`, `motif`, `motif_note`, `art_heading_lead`/`_tail`, `story`, `close_heading_lead`/`_tail` |
+| Copy | `short`, `description` |
 | Placement | `is_featured`, collection membership (multi-select, each with its own position), related products (an ordered picker that excludes the product itself) |
 
 Two validations deserve to be inline rather than discovered on save. `name_lead` plus a space plus `name_tail` must equal `name`, shown as a live preview of the rendered heading with the tail in italic. And `slug` is locked after the first save, with a warning that changing it breaks the live URL and every link to it.
@@ -1058,7 +998,7 @@ Two validations deserve to be inline rather than discovered on save. `name_lead`
 
 Changing `stock` here requires a reason from the fixed list, and writes an audit row. The field is read-only until a reason is picked, which makes the audit trail unavoidable rather than optional.
 
-**Images** — upload with drag-to-sort, grouped by role. Per image: `alt`, and for figures `caption`, `note`, `ratio`, `focal_position`, `is_plain`. The focal position offers a nine-point grid rather than asking anyone to type `50% 20%`.
+**Images** — upload with drag-to-sort, grouped by role. Per image: `alt`.
 
 Uploads are converted to WebP and stored at two widths. `width` and `height` are read from the file on upload, never typed, because they exist to let `next/image` reserve layout space and a wrong value causes visible shift.
 
@@ -1123,7 +1063,7 @@ Index of admin users with name, email, active flag, last sign-in. Actions: invit
 
 ## Next.js integration and migration
 
-The `Product`, `Img` and `Figure` types stay exactly as written. Because the API returns their shape field for field, most components need no change at all — the work concentrates in the four data modules, the homepage, and the tests that read the catalogue directly.
+The `Product` and `Img` types stay as written, less the fields this admin no longer stores. Because the API returns their shape field for field, most components need no change at all — the work concentrates in the four data modules, the homepage, and the tests that read the catalogue directly.
 
 ### File by file
 
@@ -1313,7 +1253,7 @@ No dates here, because none were given. The gates are what each phase must prove
 Phase 1 ends with both designs in the database, and the fastest honest route is a seeder written from the current `lib/products.ts`, not hand-entry through the new admin forms.
 
 - Transcribe both product records into a `ProductSeeder`, field for field using the mapping table above.
-- Copy the twelve files from `public/images/` into object storage, and create a `product_images` row per file with the `role`, `caption`, `note`, `ratio` and `position` values the current arrays already carry.
+- Copy the twelve files from `public/images/` into object storage, and create a `product_images` row per file with the `role` and `position` values the current arrays already carry.
 - Create five variants per product from the `sizes` array, priced from the `prices` map at `12000` minor units each, with stock set to whatever is actually on the shelf.
 - Seed the six FAQ entries and every `settings` key from `lib/config.ts`, placeholders included. Keeping `[SHIPPING NOTE]` as the seeded value is better than inventing copy: the brackets are a visible reminder, and the storefront already renders them.
 

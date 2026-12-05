@@ -47,19 +47,8 @@ class ProductRequest extends FormRequest
 
             'price' => ['required', 'numeric', 'min:0', 'max:999999.99'],
 
-            'fleece' => ['required', 'string', 'max:60'],
-            'dot_hex' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'threads' => ['required', 'string', 'max:160'],
-
             'short' => ['required', 'string', 'max:400'],
             'description' => ['required', 'string'],
-            'motif' => ['required', 'string', 'max:120'],
-            'motif_note' => ['required', 'string', 'max:255'],
-            'art_heading_lead' => ['required', 'string', 'max:120'],
-            'art_heading_tail' => ['required', 'string', 'max:120'],
-            'story' => ['required', 'string'],
-            'close_heading_lead' => ['required', 'string', 'max:120'],
-            'close_heading_tail' => ['required', 'string', 'max:120'],
 
             'collections' => ['array'],
             'collections.*' => ['integer', 'exists:collections,id'],
@@ -74,7 +63,6 @@ class ProductRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'dot_hex.regex' => 'The thread swatch must be a six-digit hex colour, such as #B87333.',
             'slug.regex' => 'The slug may contain only lowercase letters, numbers and single hyphens.',
         ];
     }

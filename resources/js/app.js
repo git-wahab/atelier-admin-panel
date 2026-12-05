@@ -215,7 +215,7 @@ window.variantRows = (nextIndex, removals = 0) => ({
  *
  * One component covers every role group on the screen; the shared core refuses
  * a drag between two groups, because moving an image from the gallery to the
- * figures is a change of role, not of order.
+ * hoodie slot is a change of role, not of order.
  *
  * The order fields are rewritten as the rows move, so they are both what saves
  * and what somebody without a mouse types into directly.

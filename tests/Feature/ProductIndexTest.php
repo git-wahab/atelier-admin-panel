@@ -34,7 +34,7 @@ it('paginates at fifty, not the panel default of twenty-five', function () {
     expect($response->viewData('products')->count())->toBe(50);
 });
 
-it('searches name, slug, number and motif', function () {
+it('searches name, slug and number', function () {
     /*
      * Both rows are spelled out rather than left to the factory: its slug ends
      * in a random number, which can contain the digits another row is searched
@@ -44,13 +44,11 @@ it('searches name, slug, number and motif', function () {
         'name' => 'Whispering Crane Bird',
         'slug' => 'whispering-crane-bird',
         'number' => '01',
-        'motif' => 'Heron',
     ]);
     $fox = Product::factory()->create([
         'name' => 'Quiet Fox',
         'slug' => 'quiet-fox',
         'number' => '02',
-        'motif' => 'Vulpes',
     ]);
 
     $byName = $this->get(route('admin.products.index', ['q' => 'Crane']))->viewData('products');
@@ -58,9 +56,6 @@ it('searches name, slug, number and motif', function () {
 
     $byNumber = $this->get(route('admin.products.index', ['q' => '02']))->viewData('products');
     expect($byNumber->pluck('id')->all())->toBe([$fox->id]);
-
-    $byMotif = $this->get(route('admin.products.index', ['q' => 'Vulpes']))->viewData('products');
-    expect($byMotif->pluck('id')->all())->toBe([$fox->id]);
 
     $bySlug = $this->get(route('admin.products.index', ['q' => $crane->slug]))->viewData('products');
     expect($bySlug->pluck('id')->all())->toBe([$crane->id]);

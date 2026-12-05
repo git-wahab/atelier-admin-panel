@@ -7,7 +7,6 @@ enum ImageRole: string
     case Hoodie = 'hoodie';
     case Pair = 'pair';
     case Gallery = 'gallery';
-    case Figure = 'figure';
 
     /**
      * Roles a product must carry exactly one of.

@@ -171,58 +171,6 @@
     </fieldset>
 
     <fieldset>
-        <legend class="text-base font-semibold tracking-tight">Materials</legend>
-        <p class="mt-1 text-sm text-admin-muted">What the facts strip shows.</p>
-
-        <x-admin.card class="mt-3">
-            <div class="grid gap-4 sm:grid-cols-3">
-                <x-admin.field name="fleece" label="Fleece" :value="$product->fleece" required />
-
-                <div
-                    class="space-y-1"
-                    x-data="{ dot: @js(old('dot_hex', $product->dot_hex ?? '#B87333')) }"
-                >
-                    <label for="dot_hex" class="block text-sm font-medium text-admin-ink">
-                        Thread swatch <span class="text-admin-danger" aria-hidden="true">*</span>
-                    </label>
-                    <div class="flex items-center gap-2">
-                        <input
-                            type="color"
-                            x-model="dot"
-                            aria-label="Pick the thread swatch colour"
-                            class="h-9 w-12 rounded-md border border-admin-border"
-                        >
-                        <input
-                            id="dot_hex"
-                            name="dot_hex"
-                            type="text"
-                            x-model="dot"
-                            required
-                            @if ($errors->has('dot_hex')) aria-invalid="true" aria-describedby="dot_hex_error" @endif
-                            class="block w-full rounded-md border px-3 py-2 text-sm tabular-nums
-                                   focus:outline-none focus:ring-2 focus:ring-admin-link/30
-                                   {{ $errors->has('dot_hex')
-                                       ? 'border-admin-danger focus:border-admin-danger'
-                                       : 'border-admin-border focus:border-admin-link' }}"
-                        >
-                    </div>
-                    @error('dot_hex')
-                        <p id="dot_hex_error" class="text-xs text-admin-danger">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                <x-admin.field
-                    name="threads"
-                    label="Threads"
-                    :value="$product->threads"
-                    required
-                    help="Such as “Blue, silver, copper-rose”."
-                />
-            </div>
-        </x-admin.card>
-    </fieldset>
-
-    <fieldset>
         <legend class="text-base font-semibold tracking-tight">Copy</legend>
         <p class="mt-1 text-sm text-admin-muted">Everything the product page reads out.</p>
 
@@ -245,51 +193,6 @@
                 required
                 help="The paragraph beside the buy panel."
             />
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field name="motif" label="Motif" :value="$product->motif" required />
-                <x-admin.field name="motif_note" label="Motif note" :value="$product->motif_note" required />
-            </div>
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field
-                    name="art_heading_lead"
-                    label="Artwork heading, lead"
-                    :value="$product->art_heading_lead"
-                    required
-                />
-                <x-admin.field
-                    name="art_heading_tail"
-                    label="Artwork heading, tail"
-                    :value="$product->art_heading_tail"
-                    required
-                />
-            </div>
-
-            <x-admin.field
-                name="story"
-                label="Story"
-                type="textarea"
-                :value="$product->story"
-                required
-                rows="6"
-                help="The artwork section's body."
-            />
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-admin.field
-                    name="close_heading_lead"
-                    label="Closing heading, lead"
-                    :value="$product->close_heading_lead"
-                    required
-                />
-                <x-admin.field
-                    name="close_heading_tail"
-                    label="Closing heading, tail"
-                    :value="$product->close_heading_tail"
-                    required
-                />
-            </div>
         </x-admin.card>
     </fieldset>
 
