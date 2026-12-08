@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             SettingsSeeder::class,
             FaqSeeder::class,
-            ProductSeeder::class,
         ]);
 
         if (! app()->environment('production')) {

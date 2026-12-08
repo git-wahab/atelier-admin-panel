@@ -25,9 +25,22 @@
         </tr>
     </table>
 
-    @if (trim($paymentInstructions) !== '')
-        <p style="margin:0 0 8px;font-size:15px;font-weight:600;">How to pay</p>
-        <p style="margin:0 0 20px;font-size:14px;white-space:pre-line;">{{ $paymentInstructions }}</p>
+    @if ($confirmationUrl)
+        <p style="margin:0 0 12px;font-size:15px;">Please confirm your order so we can prepare it for delivery.</p>
+        <p style="margin:0 0 20px;">
+            <a href="{{ $confirmationUrl }}"
+               style="display:inline-block;padding:10px 16px;background:#141414;color:#ffffff;border-radius:6px;font-size:14px;text-decoration:none;">
+                Confirm your order
+            </a>
+        </p>
+    @else
+        <p style="margin:0 0 12px;font-size:15px;">Order status: {{ $order->status->label() }}</p>
+    @endif
+
+    @if ($order->status->isOpen() && $order->paid_at === null)
+        <p style="margin:0 0 20px;font-size:14px;">
+            <strong>Cash on delivery.</strong> {{ \App\Models\Order::CASH_ON_DELIVERY_INSTRUCTIONS }}
+        </p>
     @endif
 
     <p style="margin:0 0 8px;font-size:15px;font-weight:600;">What you ordered</p>
@@ -39,7 +52,7 @@
         {{ $order->address_line1 }}<br>
         @if ($order->address_line2){{ $order->address_line2 }}<br>@endif
         {{ $order->city }}<br>
-        {{ $order->postcode }}<br>
+        @if ($order->postcode){{ $order->postcode }}<br>@endif
         {{ $order->country }}
     </p>
 

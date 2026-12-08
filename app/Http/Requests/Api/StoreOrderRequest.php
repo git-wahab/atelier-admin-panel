@@ -65,7 +65,7 @@ class StoreOrderRequest extends FormRequest
             'address1' => ['required', 'string', 'max:190'],
             'address2' => ['nullable', 'string', 'max:190'],
             'city' => ['required', 'string', 'max:120'],
-            'postcode' => ['required', 'string', 'max:32'],
+            'postcode' => ['nullable', 'string', 'max:32'],
             'country' => ['required', 'string', 'max:80'],
             'phone' => ['nullable', 'string', 'max:40'],
             'discountCode' => ['nullable', 'string', 'max:40'],

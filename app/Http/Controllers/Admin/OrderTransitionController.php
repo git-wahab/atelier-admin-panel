@@ -14,7 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * The four status changes staff make by hand.
+ * The order status changes staff make by hand.
  *
  * One method per change rather than one endpoint taking the target status:
  * each carries different fields and a different consequence — shipping needs
@@ -28,17 +28,12 @@ use Illuminate\Http\Request;
  */
 class OrderTransitionController extends Controller
 {
-    /**
-     * The only one of the four with nothing to fill in, so it is a button
-     * rather than a dialog: a payment taken outside the storefront is a fact
-     * being recorded, not a decision being made.
-     */
-    public function pay(Request $request, Order $order): RedirectResponse
+    public function confirm(Request $request, Order $order): RedirectResponse
     {
         return $this->attempt(
             $order,
-            fn () => $order->markPaid($request->user()),
-            'Marked paid.',
+            fn () => $order->confirm($request->user()),
+            'Order confirmed.',
         );
     }
 
@@ -48,6 +43,15 @@ class OrderTransitionController extends Controller
             $order,
             fn () => $order->markShipped($request->carrier(), $request->trackingNumber(), $request->user()),
             "Marked shipped with {$request->carrier()}, tracking {$request->trackingNumber()}.",
+        );
+    }
+
+    public function deliver(Request $request, Order $order): RedirectResponse
+    {
+        return $this->attempt(
+            $order,
+            fn () => $order->markDelivered($request->user()),
+            'Marked delivered.',
         );
     }
 

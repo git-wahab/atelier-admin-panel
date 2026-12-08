@@ -39,7 +39,6 @@ class ProductController extends Controller
                 'hoodieImage',
                 'pairImage',
                 'galleryImages',
-                'figureImages',
                 'activeVariants',
                 'collections',
 

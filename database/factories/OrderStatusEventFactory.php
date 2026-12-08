@@ -21,8 +21,8 @@ class OrderStatusEventFactory extends Factory
     {
         return [
             'order_id' => Order::factory(),
-            'from_status' => OrderStatus::AwaitingPayment->value,
-            'to_status' => OrderStatus::Paid->value,
+            'from_status' => OrderStatus::AwaitingConfirmation->value,
+            'to_status' => OrderStatus::ReadyToDelivery->value,
             'user_id' => null,
             'reason' => null,
             'note' => null,

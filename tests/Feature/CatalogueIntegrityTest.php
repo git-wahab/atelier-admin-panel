@@ -27,7 +27,7 @@ it('seeds both designs with their variants and images', function () {
         expect($product->variants)->toHaveCount(5)
             ->and($product->variants->pluck('size')->all())->toBe(['XS', 'S', 'M', 'L', 'XL'])
             ->and($product->galleryImages)->toHaveCount(5)
-            ->and($product->figureImages)->toHaveCount(3);
+            ->and($product->images)->toHaveCount(7);
     }
 });
 
@@ -83,17 +83,6 @@ it('gives every product exactly one hoodie image and one pair image', function (
             expect($product->images()->role($role)->count())->toBe(1);
         }
     }
-});
-
-it('gives every figure a caption and a note', function () {
-    $figures = ProductImage::query()->role(ImageRole::Figure)->get();
-
-    expect($figures)->not->toBeEmpty();
-
-    $figures->each(function (ProductImage $figure) {
-        expect($figure->caption)->not->toBeEmpty()
-            ->and($figure->note)->not->toBeEmpty();
-    });
 });
 
 it('seeds the six FAQ entries in editorial order', function () {

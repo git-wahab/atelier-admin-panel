@@ -16,12 +16,12 @@ it('keeps a guest out of the orders', function () {
 });
 
 /*
- * Awaiting payment is the queue that needs work, so the screen opens on it
+ * Awaiting Confirmation is the queue that needs work, so the screen opens on it
  * rather than on everything ever sold.
  */
 it('opens on the queue that needs work', function () {
     $waiting = Order::factory()->create();
-    Order::factory()->paid()->create();
+    Order::factory()->readyToDelivery()->create();
     Order::factory()->shipped()->create();
 
     $response = $this->get(route('admin.orders.index'))->assertOk();
@@ -29,12 +29,12 @@ it('opens on the queue that needs work', function () {
     expect($response->viewData('orders')->pluck('id')->all())->toBe([$waiting->id]);
     expect($response->viewData('isDefaultView'))->toBeTrue();
 
-    $response->assertSee('Awaiting payment — the queue that needs work.', escape: false);
+    $response->assertSee('Awaiting Confirmation.', escape: false);
 });
 
 it('shows the rest when asked for every status', function () {
     Order::factory()->create();
-    Order::factory()->paid()->create();
+    Order::factory()->readyToDelivery()->create();
 
     $response = $this->get(route('admin.orders.index', ['status' => 'all']))->assertOk();
 
@@ -44,9 +44,9 @@ it('shows the rest when asked for every status', function () {
 
 it('filters by one status', function () {
     Order::factory()->create();
-    $paid = Order::factory()->paid()->create();
+    $paid = Order::factory()->readyToDelivery()->create();
 
-    $ids = $this->get(route('admin.orders.index', ['status' => OrderStatus::Paid->value]))
+    $ids = $this->get(route('admin.orders.index', ['status' => OrderStatus::ReadyToDelivery->value]))
         ->viewData('orders')->pluck('id')->all();
 
     expect($ids)->toBe([$paid->id]);
@@ -61,7 +61,7 @@ it('ignores a status it does not recognise', function () {
 
     $response = $this->get(route('admin.orders.index', ['status' => 'deleted']))->assertOk();
 
-    expect($response->viewData('filters')['status'])->toBe(OrderStatus::AwaitingPayment->value);
+    expect($response->viewData('filters')['status'])->toBe(OrderStatus::AwaitingConfirmation->value);
 });
 
 it('searches by order number and by email', function () {
@@ -122,12 +122,12 @@ it('paginates at the panel default of twenty-five', function () {
 });
 
 it('keeps every filter in the query string so the view is a sendable URL', function () {
-    Order::factory()->count(26)->paid()->create();
+    Order::factory()->count(26)->readyToDelivery()->create();
 
-    $nextPage = $this->get(route('admin.orders.index', ['status' => 'paid', 'q' => '']))
+    $nextPage = $this->get(route('admin.orders.index', ['status' => 'ready_to_delivery', 'q' => '']))
         ->viewData('orders')->nextPageUrl();
 
-    expect($nextPage)->toContain('status=paid')
+    expect($nextPage)->toContain('status=ready_to_delivery')
         ->toContain('page=2')
         ->not->toContain('per_page');
 });
@@ -158,15 +158,15 @@ it('shows the row as staff read it', function () {
         ->assertSee('Rosa Winter')
         ->assertSee('mailto:rosa@example.com', escape: false)
         ->assertSee('$240.00')
-        ->assertSee('Awaiting payment');
+        ->assertSee('Awaiting Confirmation');
 });
 
 it('says so plainly when the queue is clear, differently from no match', function () {
     $this->get(route('admin.orders.index'))
         ->assertOk()
-        ->assertSee('Nothing is awaiting payment.');
+        ->assertSee('Nothing is awaiting confirmation.');
 
-    Order::factory()->paid()->create();
+    Order::factory()->readyToDelivery()->create();
 
     $this->get(route('admin.orders.index', ['status' => 'all', 'q' => 'nothing-matches']))
         ->assertOk()

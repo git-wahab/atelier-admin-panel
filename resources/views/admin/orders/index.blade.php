@@ -7,14 +7,14 @@
     </x-slot:header>
 
     {{--
-        The screen opens on awaiting payment rather than on everything ever
+        The screen opens on awaiting confirmation rather than on everything ever
         sold: that is the queue that needs work, and a list led by orders
         settled months ago buries it. Said out loud, because a filtered view
         nobody applied is otherwise indistinguishable from an empty shop.
     --}}
     @if ($isDefaultView)
         <p class="mb-4 text-sm text-admin-muted">
-            Awaiting payment — the queue that needs work. Change the status filter to see the rest.
+            Awaiting Confirmation. Change the status filter to see the rest.
         </p>
     @endif
 
@@ -52,7 +52,7 @@
     @if ($orders->isEmpty())
         <x-admin.empty-state
             :message="$isDefaultView
-                ? 'Nothing is awaiting payment. Change the status filter to see settled orders.'
+                ? 'Nothing is awaiting confirmation. Change the status filter to see other orders.'
                 : 'No order matches these filters.'"
         />
     @else

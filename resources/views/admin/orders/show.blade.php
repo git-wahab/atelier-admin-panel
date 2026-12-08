@@ -56,10 +56,10 @@
                     is finished: there is no status left to move it to.
                 </p>
             @else
-                @if ($can(OrderStatus::Paid))
-                    <form method="POST" action="{{ route('admin.orders.pay', $order) }}">
+                @if ($can(OrderStatus::ReadyToDelivery))
+                    <form method="POST" action="{{ route('admin.orders.confirm', $order) }}">
                         @csrf
-                        <x-admin.button type="submit">Mark paid</x-admin.button>
+                        <x-admin.button type="submit">Confirm order</x-admin.button>
                     </form>
                 @endif
 
@@ -77,6 +77,18 @@
                         <x-admin.field name="tracking_carrier" label="Carrier" required maxlength="80" />
                         <x-admin.field name="tracking_number" label="Tracking number" required maxlength="120" />
                     </x-admin.confirm>
+                @endif
+
+                @if ($can(OrderStatus::Delivered))
+                    <x-admin.confirm
+                        tone="neutral"
+                        method="POST"
+                        :action="route('admin.orders.deliver', $order)"
+                        trigger="Mark delivered"
+                        title="Mark {{ $order->order_number }} delivered?"
+                        message="Confirm that the parcel was delivered and payment was collected."
+                        confirm-label="Mark delivered"
+                    />
                 @endif
 
                 @if ($can(OrderStatus::Refunded))
@@ -133,7 +145,7 @@
                  none. --}}
             <form method="POST" action="{{ route('admin.orders.confirmation', $order) }}">
                 @csrf
-                <x-admin.button variant="quiet" type="submit">Resend confirmation</x-admin.button>
+                <x-admin.button variant="quiet" type="submit">Resend order email</x-admin.button>
             </form>
 
             @if ($order->confirmation_sent_at)
@@ -380,10 +392,10 @@
                         <li class="border-l-2 border-admin-border pl-4 text-sm">
                             <p>
                                 <span class="font-medium">
-                                    {{ \App\Enums\OrderStatus::from($event->to_status)->label() }}
+                                    {{ \App\Enums\OrderStatus::historyLabel($event->to_status) }}
                                 </span>
                                 <span class="text-admin-muted">
-                                    from {{ \App\Enums\OrderStatus::from($event->from_status)->label() }}
+                                    from {{ \App\Enums\OrderStatus::historyLabel($event->from_status) }}
                                 </span>
                             </p>
                             <p class="text-xs text-admin-muted">
@@ -393,7 +405,7 @@
                                 ·
                                 {{-- A change with nobody against it came from the
                                      storefront, not from a person. --}}
-                                {{ $event->user?->name ?? 'the storefront' }}
+                                {{ $event->user?->name ?? ($event->to_status === OrderStatus::ReadyToDelivery->value ? 'Customer via email' : 'the storefront') }}
                             </p>
                             @if ($event->reason)
                                 <p class="mt-1 text-xs text-admin-muted">

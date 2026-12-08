@@ -45,7 +45,7 @@ it('shows the four regions the screen is built from', function () {
     $this->get(route('admin.orders.show', $this->order))
         ->assertOk()
         ->assertSee('AT-ABC123')
-        ->assertSee('Awaiting payment')
+        ->assertSee('Awaiting Confirmation')
         ->assertSee('Items')
         ->assertSee('Whispering Crane Bird')
         ->assertSee('$120.00')
@@ -70,18 +70,18 @@ it('says the item rows are historical', function () {
 it('offers only the moves that are legal from here', function () {
     $this->get(route('admin.orders.show', $this->order))
         ->assertOk()
-        ->assertSee('Mark paid')
+        ->assertSee('Confirm order')
         ->assertSee('Cancel this order')
         ->assertDontSee('Mark shipped')
         ->assertDontSee('>Refund', escape: false);
 
-    $paid = Order::factory()->paid()->create();
+    $paid = Order::factory()->readyToDelivery()->create();
 
     $this->get(route('admin.orders.show', $paid))
         ->assertOk()
         ->assertSee('Mark shipped')
-        ->assertSee('Refund')
-        ->assertDontSee('Mark paid');
+        ->assertDontSee('>Refund', escape: false)
+        ->assertDontSee('Confirm order');
 
     $cancelled = Order::factory()->cancelled()->create();
 
@@ -90,12 +90,12 @@ it('offers only the moves that are legal from here', function () {
         ->assertSee('is finished: there is no status left to move it to.');
 });
 
-it('marks an order paid', function () {
-    $this->post(route('admin.orders.pay', $this->order))
+it('confirms an order', function () {
+    $this->post(route('admin.orders.confirm', $this->order))
         ->assertRedirect()
-        ->assertSessionHas('status', 'Marked paid.');
+        ->assertSessionHas('status', 'Order confirmed.');
 
-    expect($this->order->fresh()->status)->toBe(OrderStatus::Paid);
+    expect($this->order->fresh()->status)->toBe(OrderStatus::ReadyToDelivery);
 });
 
 /*
@@ -105,21 +105,21 @@ it('marks an order paid', function () {
 it('refuses a move that is not legal, with a message rather than a crash', function () {
     $shipped = Order::factory()->shipped()->create();
 
-    $this->post(route('admin.orders.pay', $shipped))
+    $this->post(route('admin.orders.confirm', $shipped))
         ->assertRedirect()
         ->assertSessionHas('error', fn (string $message) => str_contains($message, 'Shipped')
-            && str_contains($message, 'cannot be marked Paid'));
+            && str_contains($message, 'cannot be marked Ready to Delivery'));
 
     expect($shipped->fresh()->status)->toBe(OrderStatus::Shipped);
 });
 
 it('requires a carrier and a tracking number to mark an order shipped', function () {
-    $paid = Order::factory()->paid()->create();
+    $paid = Order::factory()->readyToDelivery()->create();
 
     $this->post(route('admin.orders.ship', $paid), ['tracking_carrier' => '', 'tracking_number' => ''])
         ->assertSessionHasErrors(['tracking_carrier', 'tracking_number']);
 
-    expect($paid->fresh()->status)->toBe(OrderStatus::Paid);
+    expect($paid->fresh()->status)->toBe(OrderStatus::ReadyToDelivery);
 
     $this->post(route('admin.orders.ship', $paid), [
         'tracking_carrier' => 'Royal Mail',
@@ -132,6 +132,50 @@ it('requires a carrier and a tracking number to mark an order shipped', function
         ->tracking_number->toBe('RM123456789GB');
 });
 
+it('allows staff to record delivery only after dispatch', function () {
+    $this->post(route('admin.orders.confirm', $this->order))->assertSessionHas('status', 'Order confirmed.');
+
+    $this->post(route('admin.orders.deliver', $this->order))->assertSessionHas('error');
+    expect($this->order->fresh()->status)->toBe(OrderStatus::ReadyToDelivery);
+
+    $this->post(route('admin.orders.ship', $this->order), [
+        'tracking_carrier' => 'Royal Mail',
+        'tracking_number' => 'RM123456789GB',
+    ])->assertRedirect();
+
+    expect($this->order->fresh()->status)->toBe(OrderStatus::Shipped)
+        ->and($this->order->fresh()->paid_at)->toBeNull();
+
+    $this->get(route('admin.orders.show', $this->order))->assertOk()->assertSee('Mark delivered');
+
+    $this->post(route('admin.orders.deliver', $this->order))->assertSessionHas('status', 'Marked delivered.');
+    $this->post(route('admin.orders.deliver', $this->order))->assertSessionHas('error');
+
+    $delivered = $this->order->fresh();
+    expect($delivered->status)->toBe(OrderStatus::Delivered)
+        ->and($delivered->delivered_at)->not->toBeNull()
+        ->and($delivered->paid_at->eq($delivered->delivered_at))->toBeTrue();
+
+    expect($delivered->statusEvents()->orderBy('id')->pluck('to_status')->all())
+        ->toBe(['ready_to_delivery', 'shipped', 'delivered']);
+
+    $this->postJson(route('api.orders.lookup'), [
+        'orderNumber' => $delivered->order_number,
+        'email' => $delivered->email,
+    ])->assertOk()
+        ->assertJsonPath('data.status', 'delivered')
+        ->assertJsonPath('data.deliveredAt', $delivered->delivered_at->toIso8601ZuluString());
+});
+
+it('keeps guests out of the staff delivery action', function () {
+    $order = Order::factory()->shipped()->create();
+    auth()->logout();
+
+    $this->post(route('admin.orders.deliver', $order))->assertRedirect('/login');
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Shipped);
+});
+
 it('requires a reason to cancel, and puts the units back', function () {
     $product = Product::factory()->create();
     $variant = ProductVariant::factory()->for($product)->create(['size' => 'M', 'stock' => 1]);
@@ -140,10 +184,10 @@ it('requires a reason to cancel, and puts the units back', function () {
     $this->post(route('admin.orders.cancel', $this->order), ['reason' => ''])
         ->assertSessionHasErrors('reason');
 
-    expect($this->order->fresh()->status)->toBe(OrderStatus::AwaitingPayment);
+    expect($this->order->fresh()->status)->toBe(OrderStatus::AwaitingConfirmation);
 
     $this->post(route('admin.orders.cancel', $this->order), [
-        'reason' => CancellationReason::NoPayment->value,
+        'reason' => CancellationReason::NoConfirmation->value,
         'cancel_note' => 'Two reminders sent, no reply.',
     ])->assertSessionHas('status', 'Cancelled. Its units are back in stock.');
 
@@ -152,24 +196,24 @@ it('requires a reason to cancel, and puts the units back', function () {
 
     $event = $this->order->statusEvents()->latest('id')->first();
 
-    expect($event->reason)->toBe(CancellationReason::NoPayment->value)
+    expect($event->reason)->toBe(CancellationReason::NoConfirmation->value)
         ->and($event->note)->toBe('Two reminders sent, no reply.')
         ->and($event->user_id)->toBe($this->user->id);
 });
 
 it('refuses a refund larger than the order total', function () {
-    $paid = Order::factory()->paid()->create(['total_minor' => 24500]);
+    $paid = Order::factory()->delivered()->create(['total_minor' => 24500]);
 
     $this->post(route('admin.orders.refund', $paid), ['amount' => '300.00'])
         ->assertSessionHasErrors(['amount' => 'A refund cannot exceed the order total of $245.00.']);
 
-    expect($paid->fresh()->status)->toBe(OrderStatus::Paid);
+    expect($paid->fresh()->status)->toBe(OrderStatus::Delivered);
 });
 
 it('refunds, and says plainly that nothing was restocked', function () {
     $product = Product::factory()->create();
     $variant = ProductVariant::factory()->for($product)->create(['size' => 'M', 'stock' => 1]);
-    $paid = Order::factory()->paid()->create(['total_minor' => 24500]);
+    $paid = Order::factory()->delivered()->create(['total_minor' => 24500]);
     OrderItem::factory()->for($paid)->create(['product_variant_id' => $variant->id, 'qty' => 2]);
 
     $this->post(route('admin.orders.refund', $paid), ['amount' => '120.00'])
@@ -195,18 +239,20 @@ it('saves and clears the staff note', function () {
     expect($this->order->fresh()->admin_note)->toBeNull();
 });
 
-it('shows the timeline with who did what, and names the storefront when nobody did', function () {
-    $this->order->markPaid($this->user);
+it('shows staff names and preserves legacy labels in the timeline', function () {
+    $this->order->confirm($this->user);
     $this->order->statusEvents()->create([
-        'from_status' => OrderStatus::AwaitingPayment->value,
-        'to_status' => OrderStatus::AwaitingPayment->value,
+        'from_status' => 'awaiting_payment',
+        'to_status' => 'paid',
         'user_id' => null,
     ]);
 
     $this->get(route('admin.orders.show', $this->order))
         ->assertOk()
         ->assertSee('Rosa Winter')
-        ->assertSee('the storefront');
+        ->assertSee('the storefront')
+        ->assertSee('Awaiting payment')
+        ->assertSee('Paid');
 });
 
 it('lists other orders from the same address and nobody else’s', function () {
@@ -228,7 +274,7 @@ it('lists other orders from the same address and nobody else’s', function () {
  * behind a panel nobody can see.
  */
 it('reopens the dialog whose save failed', function () {
-    $paid = Order::factory()->paid()->create();
+    $paid = Order::factory()->readyToDelivery()->create();
 
     $content = $this->followingRedirects()
         ->from(route('admin.orders.show', $paid))

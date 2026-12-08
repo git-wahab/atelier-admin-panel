@@ -65,7 +65,7 @@
             name="q"
             label="Search"
             :value="$filters['q'] ?? null"
-            placeholder="Name, slug, number or motif"
+            placeholder="Name, slug, number or threads"
         />
 
         <x-admin.field

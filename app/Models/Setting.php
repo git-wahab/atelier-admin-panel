@@ -42,6 +42,12 @@ class Setting extends Model
         $query->where('group', $group);
     }
 
+    #[Scope]
+    protected function adminEditable(Builder $query): void
+    {
+        $query->where('key', '!=', 'payment_instructions');
+    }
+
     /**
      * What to call this key on screen.
      *

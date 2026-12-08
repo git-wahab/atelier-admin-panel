@@ -45,8 +45,9 @@ class OrderController extends Controller
 
         return view('admin.orders.show', [
             'order' => $order,
-            'allowed' => $order->status->allowedTransitions(),
+            'allowed' => $order->allowedTransitions(),
             'reasons' => collect(CancellationReason::cases())
+                ->reject(fn (CancellationReason $reason) => $reason === CancellationReason::NoPayment)
                 ->mapWithKeys(fn (CancellationReason $reason) => [$reason->value => $reason->label()])
                 ->all(),
             'otherOrders' => $order->otherOrdersFromSameEmail()->limit(10)->get(),

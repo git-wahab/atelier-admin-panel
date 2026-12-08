@@ -4,9 +4,10 @@ namespace App\Enums;
 
 enum OrderStatus: string
 {
-    case AwaitingPayment = 'awaiting_payment';
-    case Paid = 'paid';
+    case AwaitingConfirmation = 'awaiting_confirmation';
+    case ReadyToDelivery = 'ready_to_delivery';
     case Shipped = 'shipped';
+    case Delivered = 'delivered';
     case Cancelled = 'cancelled';
     case Refunded = 'refunded';
 
@@ -21,28 +22,34 @@ enum OrderStatus: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::AwaitingPayment => [self::Paid, self::Cancelled],
-            self::Paid => [self::Shipped, self::Cancelled, self::Refunded],
-            self::Shipped => [self::Refunded],
+            self::AwaitingConfirmation => [self::ReadyToDelivery, self::Cancelled],
+            self::ReadyToDelivery => [self::Shipped, self::Cancelled],
+            self::Shipped => [self::Delivered],
+            self::Delivered => [self::Refunded],
             self::Cancelled, self::Refunded => [],
         };
     }
 
-    public function canTransitionTo(self $status): bool
+    public static function historyLabel(string $status): string
     {
-        return in_array($status, $this->allowedTransitions(), strict: true);
+        return match ($status) {
+            'awaiting_payment' => 'Awaiting payment',
+            'paid' => 'Paid',
+            default => self::from($status)->label(),
+        };
     }
 
     public function isOpen(): bool
     {
-        return in_array($this, [self::AwaitingPayment, self::Paid, self::Shipped], strict: true);
+        return in_array($this, [self::AwaitingConfirmation, self::ReadyToDelivery, self::Shipped], strict: true);
     }
 
     public function label(): string
     {
         return match ($this) {
-            self::AwaitingPayment => 'Awaiting payment',
-            self::Paid => 'Paid',
+            self::AwaitingConfirmation => 'Awaiting Confirmation',
+            self::ReadyToDelivery => 'Ready to Delivery',
+            self::Delivered => 'Delivered',
             self::Shipped => 'Shipped',
             self::Cancelled => 'Cancelled',
             self::Refunded => 'Refunded',
@@ -56,8 +63,8 @@ enum OrderStatus: string
     public function badgeVariant(): string
     {
         return match ($this) {
-            self::AwaitingPayment => 'awaiting',
-            self::Paid => 'paid',
+            self::AwaitingConfirmation => 'awaiting',
+            self::ReadyToDelivery, self::Delivered => 'paid',
             self::Shipped => 'shipped',
             self::Cancelled => 'cancelled',
             self::Refunded => 'refunded',

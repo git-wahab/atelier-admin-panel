@@ -8,14 +8,17 @@
      * `match` is separate from `route` because the link goes to one screen
      * while the module covers several: matching on the index route alone left
      * every create and edit screen with nothing marked as the current page.
+     *
+     * `hidden` keeps a module out of the nav while its routes and screens stay
+     * reachable by URL. Remove the flag to bring the link back.
      */
     $modules = [
         ['route' => 'admin.dashboard', 'label' => 'Dashboard', 'match' => 'admin.dashboard'],
         ['route' => 'admin.products.index', 'label' => 'Products', 'match' => 'admin.products.*'],
-        ['route' => 'admin.collections.index', 'label' => 'Collections', 'match' => 'admin.collections.*'],
+        ['route' => 'admin.collections.index', 'label' => 'Collections', 'match' => 'admin.collections.*', 'hidden' => true],
         ['route' => 'admin.orders.index', 'label' => 'Orders', 'match' => 'admin.orders.*'],
         ['route' => 'admin.messages.index', 'label' => 'Messages', 'match' => 'admin.messages.*'],
-        ['route' => 'admin.discounts.index', 'label' => 'Discounts', 'match' => 'admin.discounts.*'],
+        ['route' => 'admin.discounts.index', 'label' => 'Discounts', 'match' => 'admin.discounts.*', 'hidden' => true],
         ['route' => 'admin.faqs.index', 'label' => 'FAQ', 'match' => 'admin.faqs.*'],
         ['route' => 'admin.settings.index', 'label' => 'Settings', 'match' => 'admin.settings.*'],
         ['route' => 'admin.staff.index', 'label' => 'Staff', 'match' => 'admin.staff.*'],
@@ -70,7 +73,7 @@
 
             <nav aria-label="Admin sections" class="px-2 pb-4 lg:pb-6">
                 <ul class="flex gap-1 overflow-x-auto lg:block lg:space-y-1 lg:overflow-visible">
-                    @foreach ($modules as $module)
+                    @foreach (collect($modules)->reject(fn (array $module) => $module['hidden'] ?? false) as $module)
                         @php $current = request()->routeIs($module['match']); @endphp
                         <li>
                             <a

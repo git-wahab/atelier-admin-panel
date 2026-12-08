@@ -53,7 +53,7 @@ class PlaceOrder
             $order = Order::query()->create([
                 ...$customer,
                 'order_number' => Order::generateOrderNumber(),
-                'status' => OrderStatus::AwaitingPayment,
+                'status' => OrderStatus::AwaitingConfirmation,
                 'subtotal_minor' => $totals->subtotalMinor,
                 'discount_minor' => $totals->discountMinor,
                 'shipping_minor' => $totals->shippingMinor,

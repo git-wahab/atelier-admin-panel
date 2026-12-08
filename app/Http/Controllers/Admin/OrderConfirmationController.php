@@ -8,12 +8,12 @@ use App\Models\Order;
 use Illuminate\Http\RedirectResponse;
 
 /**
- * Sends the customer their confirmation again.
+ * Resends the customer’s order email.
  *
  * This exists because "I never got a confirmation" is the single most common
  * support request a guest-checkout shop receives, and with no account to log
  * into there is nothing else the customer can be pointed at: the email is the
- * receipt, the order number and the payment instructions all at once.
+ * receipt and, for a pending order, the link to confirm it.
  */
 class OrderConfirmationController extends Controller
 {
@@ -25,6 +25,6 @@ class OrderConfirmationController extends Controller
          */
         $confirmation->handle($order, force: true);
 
-        return back()->with('status', "Confirmation resent to {$order->email}.");
+        return back()->with('status', "Order email resent to {$order->email}.");
     }
 }

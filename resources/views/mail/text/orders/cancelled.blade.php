@@ -6,8 +6,11 @@
 
 @include('mail.text.orders._items')
 
-You have not been charged for this order. If you had already paid, we will
-refund you.
+@if ($order->paid_at)
+We will refund the payment for this order.
+@else
+No payment is due for this order.
+@endif
 
 If this is a surprise, reply to this email and we will look into it.
 
