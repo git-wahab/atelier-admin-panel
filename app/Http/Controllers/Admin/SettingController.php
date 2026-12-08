@@ -34,7 +34,7 @@ class SettingController extends Controller
 
     public function index(): View
     {
-        $settings = Setting::query()->orderBy('key')->get()->groupBy('group');
+        $settings = Setting::adminEditable()->orderBy('key')->get()->groupBy('group');
 
         $ordered = collect(self::GROUPS)
             ->keys()

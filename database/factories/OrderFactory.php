@@ -23,7 +23,7 @@ class OrderFactory extends Factory
 
         return [
             'order_number' => Order::generateOrderNumber(),
-            'status' => OrderStatus::AwaitingPayment,
+            'status' => OrderStatus::AwaitingConfirmation,
             'email' => fake()->unique()->safeEmail(),
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
@@ -50,11 +50,10 @@ class OrderFactory extends Factory
      * should not have to walk the state machine to arrive at a shipped order,
      * while production code may only reach these states through a transition.
      */
-    public function paid(): static
+    public function readyToDelivery(): static
     {
         return $this->state(fn (array $attributes) => [
-            'status' => OrderStatus::Paid,
-            'paid_at' => now()->subHour(),
+            'status' => OrderStatus::ReadyToDelivery,
         ]);
     }
 
@@ -62,10 +61,18 @@ class OrderFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status' => OrderStatus::Shipped,
-            'paid_at' => now()->subDay(),
             'shipped_at' => now()->subHour(),
             'tracking_carrier' => 'Royal Mail',
             'tracking_number' => fake()->bothify('??########GB'),
+        ]);
+    }
+
+    public function delivered(): static
+    {
+        return $this->shipped()->state(fn (array $attributes) => [
+            'status' => OrderStatus::Delivered,
+            'delivered_at' => now(),
+            'paid_at' => now(),
         ]);
     }
 

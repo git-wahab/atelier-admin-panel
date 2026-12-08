@@ -120,12 +120,12 @@ it('takes a status tone and its wording from the enum', function () {
     $html = (string) $this->blade(
         '<x-admin.badge :variant="$variant">{{ $label }}</x-admin.badge>',
         [
-            'variant' => OrderStatus::AwaitingPayment->badgeVariant(),
-            'label' => OrderStatus::AwaitingPayment->label(),
+            'variant' => OrderStatus::AwaitingConfirmation->badgeVariant(),
+            'label' => OrderStatus::AwaitingConfirmation->label(),
         ],
     );
 
-    expect($html)->toContain('Awaiting payment');
+    expect($html)->toContain('Awaiting Confirmation');
     expect($html)->toContain('text-status-awaiting');
 });
 

@@ -24,7 +24,7 @@ class SendOrderConfirmation
      */
     public function handle(Order $order, bool $force = false): bool
     {
-        if (! $force && $order->hasBeenConfirmed()) {
+        if (! $force && $order->hasSentOrderEmail()) {
             return false;
         }
 

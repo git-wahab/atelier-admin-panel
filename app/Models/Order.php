@@ -7,7 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\StockAdjustmentReason;
 use App\Exceptions\IllegalOrderTransition;
 use App\Mail\OrderCancelled;
-use App\Mail\OrderPaid;
+use App\Mail\OrderConfirmed;
 use App\Mail\OrderShipped;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -35,6 +35,8 @@ class Order extends Model
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
 
+    public const CASH_ON_DELIVERY_INSTRUCTIONS = 'Pay in cash when your order is delivered.';
+
     /**
      * Crockford base32 without the ambiguous glyphs, so a number read aloud
      * over the phone does not turn into a different one.
@@ -58,6 +60,7 @@ class Order extends Model
             'refunded_minor' => 'integer',
             'paid_at' => 'datetime',
             'shipped_at' => 'datetime',
+            'delivered_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'refunded_at' => 'datetime',
             'confirmation_sent_at' => 'datetime',
@@ -138,9 +141,9 @@ class Order extends Model
         return $number;
     }
 
-    public function markPaid(?User $by = null, ?string $note = null): OrderStatusEvent
+    public function confirm(?User $by = null): OrderStatusEvent
     {
-        return $this->transitionTo(OrderStatus::Paid, $by, note: $note);
+        return $this->transitionTo(OrderStatus::ReadyToDelivery, $by);
     }
 
     /**
@@ -157,6 +160,11 @@ class Order extends Model
             'tracking_carrier' => $carrier,
             'tracking_number' => $trackingNumber,
         ]);
+    }
+
+    public function markDelivered(User $by): OrderStatusEvent
+    {
+        return $this->transitionTo(OrderStatus::Delivered, $by);
     }
 
     /**
@@ -183,6 +191,18 @@ class Order extends Model
         ]);
     }
 
+    /** @return list<OrderStatus> */
+    public function allowedTransitions(): array
+    {
+        $transitions = $this->status->allowedTransitions();
+
+        if ($this->paid_at !== null && in_array($this->status, [OrderStatus::ReadyToDelivery, OrderStatus::Shipped], strict: true)) {
+            $transitions[] = OrderStatus::Refunded;
+        }
+
+        return $transitions;
+    }
+
     /**
      * The one path every status change takes. Illegal moves are rejected here
      * rather than merely hidden in the interface, because a state machine
@@ -201,27 +221,33 @@ class Order extends Model
             throw new InvalidArgumentException('Cancelling an order requires a reason.');
         }
 
+        if ($to === OrderStatus::Delivered && $by === null) {
+            throw new InvalidArgumentException('Staff must record delivery.');
+        }
+
         $event = DB::transaction(function () use ($to, $by, $reason, $note, $attributes) {
             /** @var self $order */
             $order = static::query()->lockForUpdate()->findOrFail($this->getKey());
             $from = $order->status;
 
-            if (! $from->canTransitionTo($to)) {
+            if (! in_array($to, $order->allowedTransitions(), strict: true)) {
                 throw new IllegalOrderTransition($from, $to);
             }
 
+            $timestamp = now();
             $timestampColumn = match ($to) {
-                OrderStatus::Paid => 'paid_at',
+                OrderStatus::Delivered => 'delivered_at',
                 OrderStatus::Shipped => 'shipped_at',
                 OrderStatus::Cancelled => 'cancelled_at',
                 OrderStatus::Refunded => 'refunded_at',
-                OrderStatus::AwaitingPayment => null,
+                OrderStatus::AwaitingConfirmation, OrderStatus::ReadyToDelivery => null,
             };
 
             $order->forceFill([
                 ...$attributes,
                 'status' => $to,
-                ...($timestampColumn ? [$timestampColumn => now()] : []),
+                ...($timestampColumn ? [$timestampColumn => $timestamp] : []),
+                ...($to === OrderStatus::Delivered ? ['paid_at' => $order->paid_at ?? $timestamp] : []),
             ])->save();
 
             $skipped = $to === OrderStatus::Cancelled ? $order->restock($by) : [];
@@ -256,24 +282,18 @@ class Order extends Model
     private function tellTheCustomer(OrderStatus $to, ?string $reason): void
     {
         $mail = match ($to) {
-            OrderStatus::Paid => new OrderPaid($this->loadMissing('items')),
+            OrderStatus::ReadyToDelivery => new OrderConfirmed($this->loadMissing('items')),
             OrderStatus::Shipped => new OrderShipped($this->loadMissing('items')),
             OrderStatus::Cancelled => new OrderCancelled(
                 $this->loadMissing('items'),
                 $reason === null ? null : CancellationReason::tryFrom($reason),
             ),
 
-            /*
-             * Nothing for a refund: the money arriving back is the message,
-             * and the shop will have agreed it with the customer first. And
-             * nothing for awaiting payment, which is where an order starts
-             * rather than somewhere it moves to.
-             */
-            OrderStatus::Refunded, OrderStatus::AwaitingPayment => null,
+            OrderStatus::Refunded, OrderStatus::AwaitingConfirmation, OrderStatus::Delivered => null,
         };
 
         if ($mail !== null) {
-            Mail::to($this->email)->queue($mail);
+            Mail::to($this->email)->queue($mail->afterCommit());
         }
     }
 
@@ -327,7 +347,7 @@ class Order extends Model
      * second confirmation; the resend action deliberately ignores it, because
      * sending again is the entire point of pressing it.
      */
-    public function hasBeenConfirmed(): bool
+    public function hasSentOrderEmail(): bool
     {
         return $this->confirmation_sent_at !== null;
     }

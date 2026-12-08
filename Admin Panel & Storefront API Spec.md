@@ -23,7 +23,7 @@ Also excluded for now: online card payment, customer accounts, multi-currency, m
 | Decision | Choice | What follows from it |
 | --- | --- | --- |
 | API scope | Products, variants, prices, stock, FAQ and settings come from the API | `lib/products.ts`, `lib/config.ts` and `lib/faq.ts` become fetches; marketing copy stays in the repo |
-| Payment | None online yet | Orders open at `awaiting_payment`; staff mark them paid by hand; no payment keys, no webhooks |
+| Payment | Cash on delivery | Customers confirm by email or staff confirm in the admin panel. Staff record dispatch and delivery. |
 | Stock | Per size | A `product_variants` row per product-size pair; sold-out sizes are disabled in the picker, not hidden |
 | Admin modules | Products, collections, orders, contact messages, newsletter, discounts, settings | Seven modules plus a dashboard; one staff role to begin with |
 | Catalogue scale | Built for a growing catalogue, not for two products | Collections, related products and an `is_featured` flag; paginated list endpoints with a card payload; a `/products` route on the storefront |
@@ -234,7 +234,8 @@ Relations are deliberately one-way: an editor often wants A to point at B withou
 | `discount_code` | string(40), nullable | Snapshot of the code as typed |
 | `customer_note` | text, nullable |  |
 | `admin_note` | text, nullable | Staff only, never returned by the API |
-| `paid_at` | timestamp, nullable | Set when staff mark it paid |
+| `paid_at` | timestamp, nullable | Cash collection time recorded at delivery, or the historical payment date |
+| `delivered_at` | timestamp, nullable | Set when staff mark the parcel delivered |
 | `shipped_at` | timestamp, nullable |  |
 | `cancelled_at` | timestamp, nullable |  |
 | `tracking_carrier` | string(60), nullable |  |
@@ -416,34 +417,15 @@ Three things are deliberate here.
 
 ## Order lifecycle
 
-Five states. Every transition is a deliberate staff action, because no payment provider is confirming anything on its own.
+New orders start at `awaiting_confirmation` and decrement stock atomically at checkout.
 
-&#91;embedded content: order states · 5 states, 6 transitions\]
+1. **Confirm order** moves it to `ready_to_delivery`. The customer submits the form from the signed email link, or staff confirm from the order detail screen.
+2. **Mark shipped** moves it to `shipped` and records the carrier and tracking number.
+3. **Mark delivered** moves it to `delivered`. Staff confirm delivery and cash collection. The system records both timestamps and preserves any historical payment date.
 
-An order is created directly in `awaiting_payment` with stock already decremented. There is no `pending` or `draft` state before it, since the order request is atomic.
+Staff can cancel an order before shipping with a reason. Cancellation returns the units to stock in the same transaction. Staff can record refunds after delivery and for historically prepaid orders. Returned units are restocked separately.
 
-### What each transition requires
-
-The diagram shows which moves are legal. These are the conditions attached to them, which it cannot:
-
-- **Mark paid** records `paid_at` and who marked it. It asks for a confirmation, because nothing downstream re-checks that money arrived and the shop will ship on the strength of this click alone.
-- **Mark shipped** requires a carrier and a tracking number before it will save. A shipped order with no tracking is unanswerable when the customer asks where their parcel is.
-- **Cancel** requires a reason from a fixed list (`customer_request`, `no_payment`, `out_of_stock`, `fraud_suspected`, `other`) and restocks in the same transaction.
-- **Refund** records the amount and reason. It deliberately does not restock: a returned garment may not be resellable, so staff restock by hand if it is.
-
-### Rules that hold for all of them
-
-Illegal transitions are rejected at the model, not merely hidden in the interface. A state machine enforced only by which buttons render is not enforced at all — the second tab, the back button and a double submit all get past it.
-
-Every transition writes an audit row: order, from-state, to-state, staff member, reason and timestamp. The order detail screen renders this as a timeline, and it is the only record of why an order was cancelled three weeks ago.
-
-Transitions are idempotent by rejection rather than by repetition. Marking an already-paid order paid is an error, not a silent no-op, so a stuck click does not quietly produce two audit rows claiming different times.
-
-### What is deliberately missing
-
-There is no `delivered` state. Without carrier webhooks the shop cannot know when a parcel arrives, and a state that staff must guess at would be worse than no state. There is also no `partially_shipped`: an order with two lines ships together or not at all, which is right for a two-product catalogue and would need revisiting if the range grew.
-
-When online payment is added, `awaiting_payment` is where it attaches: the provider's webhook performs the move to `paid` that staff do by hand today, and a `payment_failed` state joins the machine beside it. Nothing else in the diagram changes.
+Each transition writes an audit row with the previous and new status, actor, and timestamp. A repeated email confirmation displays the current status. An invalid staff transition leaves the order unchanged.
 
 ## Stock and overselling protection
 
@@ -791,7 +773,7 @@ Validation:
 | `address1` | required, string, max 190 |
 | `address2` | nullable, string, max 190 |
 | `city` | required, string, max 120 |
-| `postcode` | required, string, max 32 |
+| `postcode` | optional, nullable, string, max 32 |
 | `country` | required, string, max 80 |
 | `phone` | nullable, string, max 40 |
 | `discountCode` | nullable, string, max 40 |
@@ -807,7 +789,7 @@ Duplicate `slug` and `size` pairs are merged by summing `qty` before validation,
 {
   "data": {
     "orderNumber": "AT-7F3K2Q",
-    "status": "awaiting_payment",
+    "status": "awaiting_confirmation",
     "email": "ada@example.com",
     "subtotal": 36000,
     "discount": 3600,
@@ -820,13 +802,15 @@ Duplicate `slug` and `size` pairs are merged by summing `qty` before validation,
       { "slug": "whispering-crane-bird", "name": "Whispering Crane Bird",
         "size": "M", "qty": 1, "unitPrice": 12000, "lineTotal": 12000 }
     ],
-    "paymentInstructions": "We will email you payment details within one working day.",
+    "paymentInstructions": "Pay in cash when your order is delivered.",
+    "shippedAt": null,
+    "deliveredAt": null,
     "createdAt": "2026-11-22T09:14:03Z"
   }
 }
 ```
 
-`paymentInstructions` comes from a setting, and exists because the order confirmation has to tell the visitor what happens next. Without online payment, a thank-you page that says nothing about paying reads as a broken checkout.
+`paymentInstructions` describes cash on delivery for open, unpaid orders.
 
 `discountApplied` is `false` when a code was sent but could not be honoured, so the storefront can say so without comparing totals itself.
 
@@ -838,7 +822,7 @@ Failures: `422` for validation, `409` for a stock conflict with the per-line bod
 { "orderNumber": "AT-7F3K2Q", "email": "ada@example.com" }
 ```
 
-Both must match the same order. Returns the same object as order creation, plus `shippedAt` and tracking fields when present. A mismatch returns `404` with a single generic message — never "no such order" versus "wrong email", which would turn the endpoint into an order-number oracle.
+Both must match the same order. Returns the same object as order creation, including the shipping and delivery timestamps when available. A mismatch returns `404` with a single generic message — never "no such order" versus "wrong email", which would turn the endpoint into an order-number oracle.
 
 ### POST /discounts/validate
 
@@ -959,7 +943,7 @@ The contact and newsletter endpoints are the ones that attract spam; the order e
 2. **A minimum completion time.** A signed timestamp issued with the form; a submission arriving under two seconds later is treated as automated. Keep the threshold low, since a fast typist with autofill is not a bot.
 3. **A challenge widget** (Turnstile or hCaptcha) added only if the first two prove insufficient. It costs real users friction, so it is a response to observed abuse rather than a precaution.
 
-None of these defend the order endpoint against someone determined to place fake orders. The real defence there is that orders start at `awaiting_payment` and nothing ships until a human marks them paid — a fake order wastes staff attention, not stock.
+None of these defend the order endpoint against someone determined to place fake orders. Orders start at `awaiting_confirmation` and require email or staff confirmation before dispatch.
 
 ### Transport and headers
 
@@ -975,9 +959,9 @@ Every listing paginates at 25, every destructive action confirms, and every form
 
 The landing screen answers one question: what needs attention today.
 
-- Counts needing action: orders `awaiting_payment`, orders `paid` not yet shipped, contact messages `new`.
+- Counts needing action: orders `awaiting_confirmation`, orders `ready_to_delivery`, contact messages `new`.
 - Variants at or below a low-stock threshold, as a list with links straight to the variant.
-- Orders placed in the last 7 days, and revenue over the same window from `paid` orders only.
+- Orders placed in the last 7 days, and revenue from payments collected in the same window, excluding refunded orders.
 - The ten most recent orders, with number, email, total and status.
 
 No charts in the first version. Four honest counts and a short list are more useful than a graph of a fortnight's data.
@@ -1024,7 +1008,7 @@ Removing a product from a collection drops a pivot row and nothing else; the pro
 
 ### Orders
 
-**Index** — columns: number, date, customer name, email, item count, total, status. Filters: status, date range, search by number or email. Default sort newest first, default filter `awaiting_payment`, because that is the queue that needs work.
+**Index** — columns: number, date, customer name, email, item count, total, status. Filters: status, date range, search by number or email. Default sort newest first, default filter `awaiting_confirmation`, because that is the queue that needs work.
 
 **Detail** — the screen staff spend the most time in. Four regions:
 
@@ -1033,7 +1017,7 @@ Removing a product from a collection drops a pivot row and nothing else; the pro
 3. **Totals**: subtotal, discount with the code, shipping, tax, total.
 4. **Customer and delivery**: email as a `mailto:` link, full address with a copy button, phone, customer note. Below it, other orders from the same email address — the only form of customer history guest checkout allows, and genuinely useful in support.
 
-Actions: mark paid, mark shipped with carrier and tracking, cancel with a reason, refund, edit the admin note, resend the confirmation email, print a packing slip.
+Staff can confirm, record dispatch with carrier and tracking, record delivery, cancel with a reason, or record a refund. They can also edit the admin note, resend the order email, and print a packing slip.
 
 The status history is shown as a timeline of who did what and when, read from the audit table.
 
@@ -1229,11 +1213,9 @@ It is half the lookup credential, so a confirmation email that does not arrive l
 
 **Order confirmation must be resendable.** The admin order screen carries a resend action, because the single most common support request a guest-checkout shop receives is "I never got a confirmation".
 
-### Payment instructions are part of the confirmation
+### Cash-on-delivery order emails
 
-With no online payment, the confirmation email has a job the usual one does not: telling the customer how to pay. It carries the `paymentInstructions` setting — bank details, or that an invoice follows, or that payment is on delivery.
-
-This text is the most important setting in the panel. An order confirmation that does not say how to pay produces a customer who thinks they have paid and a shop waiting for money, and neither party finds out for days.
+The order email includes the order number, items, delivery address, cash-on-delivery instructions, and a signed confirmation link valid for seven days. Once confirmed, the customer receives a confirmation email. The shipping email includes tracking details and a reminder to pay in cash on delivery.
 
 ### Provider and deliverability
 

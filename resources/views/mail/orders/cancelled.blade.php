@@ -15,7 +15,11 @@
     {{-- Said plainly, because the unanswered question after a cancellation
          email is always the same one. --}}
     <p style="margin:0 0 16px;font-size:14px;">
-        You have not been charged for this order. If you had already paid, we will refund you.
+        @if ($order->paid_at)
+            We will refund the payment for this order.
+        @else
+            No payment is due for this order.
+        @endif
     </p>
 
     <p style="margin:0;color:#6b6b6b;font-size:13px;">

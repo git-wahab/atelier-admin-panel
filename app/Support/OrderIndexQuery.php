@@ -45,16 +45,16 @@ class OrderIndexQuery
     /** Whether anything beyond the screen's own default is applied. */
     public function isDefaultView(): bool
     {
-        return $this->filters() === ['status' => OrderStatus::AwaitingPayment->value];
+        return $this->filters() === ['status' => OrderStatus::AwaitingConfirmation->value];
     }
 
     public function status(): string
     {
-        $status = (string) $this->request->query('status', OrderStatus::AwaitingPayment->value);
+        $status = (string) $this->request->query('status', OrderStatus::AwaitingConfirmation->value);
 
         return $status === self::ANY_STATUS || OrderStatus::tryFrom($status) !== null
             ? $status
-            : OrderStatus::AwaitingPayment->value;
+            : OrderStatus::AwaitingConfirmation->value;
     }
 
     /**

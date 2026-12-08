@@ -125,7 +125,7 @@ class SettingRequest extends FormRequest
         /** @var Collection<int, Setting> $settings */
         static $settings;
 
-        return $settings ??= Setting::query()->get();
+        return $settings ??= Setting::adminEditable()->get();
     }
 
     /**

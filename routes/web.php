@@ -21,14 +21,19 @@ use App\Http\Controllers\Admin\ProductVariantController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\StaffActivationController;
 use App\Http\Controllers\Admin\StaffController;
+use App\Http\Controllers\CustomerOrderConfirmationController;
 use App\Http\Middleware\EnsureStaffIsActive;
 use Illuminate\Support\Facades\Route;
 
 /*
- * This host serves the admin panel; there is no public page on it. Fortify
- * registers the auth routes itself, registration deliberately excluded.
+ * This host serves the admin panel and the public order confirmation form.
+ * Fortify registers staff authentication routes.
  */
 Route::redirect('/', '/admin');
+
+Route::match(['get', 'post'], 'orders/{order:order_number}/confirm', CustomerOrderConfirmationController::class)
+    ->middleware(['signed', 'throttle:20,1'])
+    ->name('orders.confirm');
 
 Route::middleware(['auth', EnsureStaffIsActive::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
@@ -72,8 +77,9 @@ Route::middleware(['auth', EnsureStaffIsActive::class])->prefix('admin')->name('
      * carries different fields and a different consequence, and the model
      * rejects an illegal move whichever one is called.
      */
-    Route::post('orders/{order}/pay', [OrderTransitionController::class, 'pay'])->name('orders.pay');
+    Route::post('orders/{order}/confirm', [OrderTransitionController::class, 'confirm'])->name('orders.confirm');
     Route::post('orders/{order}/ship', [OrderTransitionController::class, 'ship'])->name('orders.ship');
+    Route::post('orders/{order}/deliver', [OrderTransitionController::class, 'deliver'])->name('orders.deliver');
     Route::post('orders/{order}/cancel', [OrderTransitionController::class, 'cancel'])->name('orders.cancel');
     Route::post('orders/{order}/refund', [OrderTransitionController::class, 'refund'])->name('orders.refund');
     Route::put('orders/{order}/note', OrderNoteController::class)->name('orders.note');

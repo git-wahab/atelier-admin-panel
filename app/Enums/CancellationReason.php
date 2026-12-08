@@ -6,6 +6,7 @@ enum CancellationReason: string
 {
     case CustomerRequest = 'customer_request';
     case NoPayment = 'no_payment';
+    case NoConfirmation = 'no_confirmation';
     case OutOfStock = 'out_of_stock';
     case FraudSuspected = 'fraud_suspected';
     case Other = 'other';
@@ -15,6 +16,7 @@ enum CancellationReason: string
         return match ($this) {
             self::CustomerRequest => 'Customer request',
             self::NoPayment => 'No payment received',
+            self::NoConfirmation => 'No confirmation received',
             self::OutOfStock => 'Out of stock',
             self::FraudSuspected => 'Fraud suspected',
             self::Other => 'Other',
@@ -35,6 +37,7 @@ enum CancellationReason: string
         return match ($this) {
             self::CustomerRequest => 'You asked us to cancel it.',
             self::NoPayment => 'We did not receive payment for it.',
+            self::NoConfirmation => 'We did not receive confirmation for your order.',
             self::OutOfStock => 'We were not able to make it after all, and we are sorry.',
             self::FraudSuspected, self::Other => 'We were not able to complete it.',
         };

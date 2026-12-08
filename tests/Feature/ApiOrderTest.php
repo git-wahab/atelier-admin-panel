@@ -64,10 +64,10 @@ it('places an order and answers 201 in the documented shape', function () {
         'paymentInstructions', 'createdAt',
     ]);
 
-    expect($data['status'])->toBe(OrderStatus::AwaitingPayment->value)
+    expect($data['status'])->toBe(OrderStatus::AwaitingConfirmation->value)
         ->and($data['subtotal'])->toBe(12000)
         ->and($data['total'])->toBe(12000)
-        ->and($data['paymentInstructions'])->toBe('We will email you payment details.')
+        ->and($data['paymentInstructions'])->toBe(Order::CASH_ON_DELIVERY_INSTRUCTIONS)
         ->and($data['items'][0])->toBe([
             'slug' => 'whispering-crane-bird',
             'name' => 'Whispering Crane Bird',
@@ -238,6 +238,16 @@ it('rejects an order for a product that is not published', function () {
     ]))->assertStatus(422);
 });
 
+it('places an order without a postcode', function () {
+    cranes();
+    $payload = checkout();
+    unset($payload['postcode']);
+
+    postJson('/api/v1/orders', $payload)->assertCreated();
+
+    expect(Order::query()->sole()->postcode)->toBe('');
+});
+
 it('requires the address fields the parcel cannot be sent without', function () {
     cranes();
 
@@ -246,10 +256,9 @@ it('requires the address fields the parcel cannot be sent without', function () 
         'firstName' => '',
         'address1' => '',
         'city' => '',
-        'postcode' => '',
         'country' => '',
     ]))->assertStatus(422)->assertJsonValidationErrors([
-        'email', 'firstName', 'address1', 'city', 'postcode', 'country',
+        'email', 'firstName', 'address1', 'city', 'country',
     ]);
 });
 
