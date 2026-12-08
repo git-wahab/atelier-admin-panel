@@ -19,14 +19,14 @@
     <dl class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             [
-                'label' => 'Awaiting payment',
-                'value' => $awaitingPayment,
-                'href' => route('admin.orders.index', ['status' => \App\Enums\OrderStatus::AwaitingPayment->value]),
+                'label' => 'Awaiting Confirmation',
+                'value' => $awaitingConfirmation,
+                'href' => route('admin.orders.index', ['status' => \App\Enums\OrderStatus::AwaitingConfirmation->value]),
             ],
             [
-                'label' => 'Paid, not yet shipped',
-                'value' => $paidNotShipped,
-                'href' => route('admin.orders.index', ['status' => \App\Enums\OrderStatus::Paid->value]),
+                'label' => 'Ready to Delivery',
+                'value' => $readyToDelivery,
+                'href' => route('admin.orders.index', ['status' => \App\Enums\OrderStatus::ReadyToDelivery->value]),
             ],
             [
                 'label' => 'New messages',

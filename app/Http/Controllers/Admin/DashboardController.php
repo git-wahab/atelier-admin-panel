@@ -25,8 +25,8 @@ class DashboardController extends Controller
         $since = now()->subDays(7);
 
         return view('admin.dashboard', [
-            'awaitingPayment' => Order::query()->status(OrderStatus::AwaitingPayment)->count(),
-            'paidNotShipped' => Order::query()->status(OrderStatus::Paid)->count(),
+            'awaitingConfirmation' => Order::query()->status(OrderStatus::AwaitingConfirmation)->count(),
+            'readyToDelivery' => Order::query()->status(OrderStatus::ReadyToDelivery)->count(),
             'newMessages' => ContactMessage::query()->unhandled()->count(),
             'lowStockCount' => $this->lowStockQuery($lowStockThreshold)->count(),
             'lowStockThreshold' => $lowStockThreshold,
@@ -53,14 +53,8 @@ class DashboardController extends Controller
     }
 
     /**
-     * Revenue counts an order once money has actually arrived, which is what
-     * `paid_at` records — so a shipped order still counts, and an order still
-     * awaiting payment never does.
-     *
-     * The spec says "from `paid` orders only"; read literally as the status
-     * that would drop every order the moment staff marked it shipped, which
-     * would make the figure fall as fulfilment progressed. Refunded orders are
-     * excluded because the money went back.
+     * Revenue uses the cash collection date recorded when staff mark delivery.
+     * Historical payment dates remain valid and refunded orders are excluded.
      */
     private function revenueSince(\DateTimeInterface $since): int
     {

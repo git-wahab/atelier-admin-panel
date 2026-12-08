@@ -10,7 +10,7 @@
      * is a setting nobody will edit twice.
      */
     $prose = fn (Setting $setting) => $setting->cast === SettingCast::String
-        && ($setting->group === 'notes' || $setting->key === 'payment_instructions');
+        && $setting->group === 'notes';
 
     $control = fn (Setting $setting) => match (true) {
         $setting->cast === SettingCast::Integer => 'number',

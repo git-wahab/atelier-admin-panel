@@ -53,7 +53,7 @@ class SettingsSeeder extends Seeder
             // The most important setting in the panel. An order confirmation
             // that does not say how to pay produces a customer who thinks they
             // have paid and a shop waiting for money.
-            ['payment_instructions', 'We will email you payment details within one working day.', SettingCast::String, 'commerce'],
+            ['payment_instructions', 'Pay in cash when your order is delivered.', SettingCast::String, 'commerce'],
 
             // Where the shipped email's tracking button points. A list of
             // carrier URLs held in code is a thing that rots: the URLs change,

@@ -12,7 +12,7 @@ beforeEach(function () {
 });
 
 /**
- * Every stored key, with the given ones changed: the screen posts the whole
+ * Every editable key, with the given ones changed: the screen posts the whole
  * form, so a test that posts one field is testing something the panel never does.
  *
  * @param  array<string, mixed>  $changes
@@ -20,7 +20,7 @@ beforeEach(function () {
  */
 function settingFields(array $changes = []): array
 {
-    $current = Setting::query()->get()->mapWithKeys(fn (Setting $setting) => [
+    $current = Setting::adminEditable()->get()->mapWithKeys(fn (Setting $setting) => [
         $setting->key => $setting->cast === SettingCast::Json
             ? implode("\n", (array) $setting->castValue())
             : $setting->castValue(),
@@ -37,10 +37,10 @@ it('groups the settings the way the table does', function () {
     expect($groups->keys()->all())->toBe(['commerce', 'notes', 'contact']);
 });
 
-it('shows every key beside its field', function () {
+it('shows every editable key beside its field', function () {
     $content = $this->get(route('admin.settings.index'))->assertOk()->getContent();
 
-    foreach (Setting::query()->pluck('key') as $key) {
+    foreach (Setting::adminEditable()->pluck('key') as $key) {
         expect($content)->toContain('>'.$key.'</p>');
         expect($content)->toContain('name="settings['.$key.']"');
     }
@@ -173,7 +173,7 @@ it('names a field by its label when it reports an error', function () {
 it('calls a key by a name somebody would write', function () {
     $this->get(route('admin.settings.index'))
         ->assertSee('Shipping, flat rate')
-        ->assertSee('How to pay')
+        ->assertDontSee('name="settings[payment_instructions]"', escape: false)
         ->assertDontSee('Shipping flat minor')
         ->assertDontSee('Tax rate bp');
 });

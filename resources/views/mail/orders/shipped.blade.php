@@ -33,6 +33,12 @@
         Going to {{ $order->fullName() }}, {{ $order->address_line1 }}, {{ $order->city }} {{ $order->postcode }}.
     </p>
 
+    @if ($order->paid_at === null)
+        <p style="margin:0 0 20px;font-size:14px;">
+            {{ \App\Models\Order::CASH_ON_DELIVERY_INSTRUCTIONS }}
+        </p>
+    @endif
+
     <p style="margin:0;color:#6b6b6b;font-size:13px;">
         Your order number is {{ $order->order_number }}.
     </p>

@@ -28,7 +28,7 @@ class OrderCancelRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => ['required', Rule::enum(CancellationReason::class)],
+            'reason' => ['required', Rule::enum(CancellationReason::class)->except(CancellationReason::NoPayment)],
             'cancel_note' => ['nullable', 'string', 'max:500'],
         ];
     }

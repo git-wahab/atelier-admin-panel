@@ -34,16 +34,16 @@ it('excludes the glyphs that are misread aloud', function () {
         ->and($numbers)->not->toContain('U');
 });
 
-it('marks an order paid and records who did it', function () {
+it('confirms an order and records who did it', function () {
     $staff = User::factory()->create();
     $order = Order::factory()->create();
 
-    $event = $order->markPaid($staff);
+    $event = $order->confirm($staff);
 
-    expect($order->fresh()->status)->toBe(OrderStatus::Paid)
-        ->and($order->fresh()->paid_at)->not->toBeNull()
-        ->and($event->from_status)->toBe('awaiting_payment')
-        ->and($event->to_status)->toBe('paid')
+    expect($order->fresh()->status)->toBe(OrderStatus::ReadyToDelivery)
+        ->and($order->fresh()->paid_at)->toBeNull()
+        ->and($event->from_status)->toBe('awaiting_confirmation')
+        ->and($event->to_status)->toBe('ready_to_delivery')
         ->and($event->user_id)->toBe($staff->getKey());
 });
 
@@ -53,28 +53,28 @@ it('rejects a transition the lifecycle does not allow', function () {
     expect(fn () => $order->transitionTo(OrderStatus::Shipped))
         ->toThrow(IllegalOrderTransition::class);
 
-    expect($order->fresh()->status)->toBe(OrderStatus::AwaitingPayment);
+    expect($order->fresh()->status)->toBe(OrderStatus::AwaitingConfirmation);
 });
 
-it('rejects marking an already-paid order paid rather than silently repeating it', function () {
-    $order = Order::factory()->paid()->create();
+it('rejects a second confirmation', function () {
+    $order = Order::factory()->readyToDelivery()->create();
 
-    expect(fn () => $order->markPaid())->toThrow(IllegalOrderTransition::class);
+    expect(fn () => $order->confirm())->toThrow(IllegalOrderTransition::class);
 
     expect($order->statusEvents()->count())->toBe(0);
 });
 
 it('refuses to mark an order shipped without a carrier and tracking number', function () {
-    $order = Order::factory()->paid()->create();
+    $order = Order::factory()->readyToDelivery()->create();
 
     expect(fn () => $order->markShipped('', '1Z999'))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $order->markShipped('Royal Mail', '  '))->toThrow(InvalidArgumentException::class);
 
-    expect($order->fresh()->status)->toBe(OrderStatus::Paid);
+    expect($order->fresh()->status)->toBe(OrderStatus::ReadyToDelivery);
 });
 
 it('stores the carrier and tracking number when marking shipped', function () {
-    $order = Order::factory()->paid()->create();
+    $order = Order::factory()->readyToDelivery()->create();
 
     $order->markShipped('Royal Mail', 'AB123456789GB');
 
@@ -95,7 +95,7 @@ it('returns units to stock when an order is cancelled', function () {
     $variant = variantWithStock(8);
     $order = Order::factory()->forVariant($variant, 2)->create();
 
-    $order->cancel(CancellationReason::NoPayment);
+    $order->cancel(CancellationReason::NoConfirmation);
 
     expect($variant->fresh()->stock)->toBe(10)
         ->and($order->fresh()->status)->toBe(OrderStatus::Cancelled)
@@ -159,7 +159,7 @@ it('skips a line whose variant is gone and says so in the audit trail', function
 
 it('does not restock a refund, because a returned garment may not be resellable', function () {
     $variant = variantWithStock(8);
-    $order = Order::factory()->paid()->forVariant($variant, 2)->create();
+    $order = Order::factory()->delivered()->forVariant($variant, 2)->create();
 
     $order->refund(12000);
 
@@ -170,7 +170,7 @@ it('does not restock a refund, because a returned garment may not be resellable'
 });
 
 it('refuses a refund above the order total', function () {
-    $order = Order::factory()->paid()->create(['total_minor' => 12000]);
+    $order = Order::factory()->delivered()->create(['total_minor' => 12000]);
 
     expect(fn () => $order->refund(12001))->toThrow(InvalidArgumentException::class)
         ->and(fn () => $order->refund(0))->toThrow(InvalidArgumentException::class);
@@ -182,12 +182,12 @@ it('treats cancelled and refunded as terminal', function () {
 
     $cancelled = Order::factory()->cancelled()->create();
 
-    expect(fn () => $cancelled->markPaid())->toThrow(IllegalOrderTransition::class);
+    expect(fn () => $cancelled->confirm())->toThrow(IllegalOrderTransition::class);
 });
 
-it('allows only paid or cancelled from awaiting payment', function () {
-    expect(OrderStatus::AwaitingPayment->allowedTransitions())
-        ->toBe([OrderStatus::Paid, OrderStatus::Cancelled]);
+it('allows only confirmation or cancellation while awaiting confirmation', function () {
+    expect(OrderStatus::AwaitingConfirmation->allowedTransitions())
+        ->toBe([OrderStatus::ReadyToDelivery, OrderStatus::Cancelled]);
 });
 
 it('groups a repeat customer by email address', function () {

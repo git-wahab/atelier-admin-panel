@@ -67,12 +67,9 @@ class OrderResource extends JsonResource
                 'lineTotal' => $item->line_total_minor,
             ])->values()->all(),
 
-            /*
-             * Without online payment, a thank-you page that says nothing about
-             * paying reads as a broken checkout. This is the setting that
-             * tells the visitor what happens next.
-             */
-            'paymentInstructions' => (string) Setting::value('payment_instructions', ''),
+            'paymentInstructions' => $this->status->isOpen() && $this->paid_at === null
+                ? Order::CASH_ON_DELIVERY_INSTRUCTIONS
+                : '',
 
             /*
              * Always present, null until the parcel moves. A key that appears
@@ -80,6 +77,7 @@ class OrderResource extends JsonResource
              * it reads it.
              */
             'shippedAt' => $this->shipped_at?->toIso8601ZuluString(),
+            'deliveredAt' => $this->delivered_at?->toIso8601ZuluString(),
             'trackingCarrier' => $this->tracking_carrier,
             'trackingNumber' => $this->tracking_number,
 

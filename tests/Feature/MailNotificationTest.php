@@ -6,6 +6,7 @@ use App\Mail\ContactMessageReceived;
 use App\Mail\NewOrderForStaff;
 use App\Mail\OrderCancelled;
 use App\Mail\OrderConfirmation;
+use App\Mail\OrderConfirmed;
 use App\Mail\OrderPaid;
 use App\Mail\OrderShipped;
 use App\Models\ContactMessage;
@@ -119,7 +120,7 @@ it('records when the confirmation was sent', function () {
     expect(Order::query()->sole()->confirmation_sent_at)->not->toBeNull();
 });
 
-it('carries the payment instructions, because that is what the email is for', function () {
+it('asks the customer to confirm and explains cash on delivery', function () {
     orderable();
     Setting::put('payment_instructions', 'Transfer to 00-00-00 / 12345678.', group: 'commerce');
 
@@ -128,7 +129,9 @@ it('carries the payment instructions, because that is what the email is for', fu
     Mail::assertQueued(OrderConfirmation::class, function (OrderConfirmation $mail) {
         $rendered = $mail->render();
 
-        return str_contains($rendered, 'Transfer to 00-00-00 / 12345678.');
+        return str_contains($rendered, 'Confirm your order')
+            && str_contains($rendered, Order::CASH_ON_DELIVERY_INSTRUCTIONS)
+            && ! str_contains($rendered, 'Transfer to 00-00-00 / 12345678.');
     });
 });
 
@@ -145,33 +148,37 @@ it('renders a plain-text alternative carrying the order number and total', funct
         $content = $mail->content();
         $body = view($content->text, [...$content->with, 'order' => $mail->order])->render();
 
-        return str_contains($body, $number) && str_contains($body, '$120.00');
+        return str_contains($body, $number)
+            && str_contains($body, '$120.00')
+            && str_contains($body, $content->with['confirmationUrl'])
+            && str_contains($body, Order::CASH_ON_DELIVERY_INSTRUCTIONS);
     });
 });
 
-it('queues the paid mail when an order is marked paid', function () {
+it('queues the confirmed mail when an order is confirmed', function () {
     $order = mailableOrder();
 
-    $order->markPaid();
+    $order->confirm();
 
-    Mail::assertQueued(OrderPaid::class, fn (OrderPaid $mail) => $mail->hasTo('ada@example.com'));
+    Mail::assertQueued(OrderConfirmed::class, fn (OrderConfirmed $mail) => $mail->hasTo('ada@example.com'));
 });
 
 it('queues the shipped mail with the tracking number on it', function () {
-    $order = mailableOrder(['status' => 'paid', 'paid_at' => now()]);
+    $order = mailableOrder(['status' => 'ready_to_delivery']);
 
     $order->markShipped('Royal Mail', 'RM123456789GB');
 
     Mail::assertQueued(OrderShipped::class, function (OrderShipped $mail) {
         return str_contains($mail->render(), 'RM123456789GB')
-            && str_contains($mail->render(), 'Royal Mail');
+            && str_contains($mail->render(), 'Royal Mail')
+            && str_contains($mail->render(), Order::CASH_ON_DELIVERY_INSTRUCTIONS);
     });
 });
 
 it('links to the carrier only when a tracking template is set', function () {
     Setting::put('tracking_url_template', 'https://track.example/{number}', group: 'commerce');
 
-    $order = mailableOrder(['status' => 'paid', 'paid_at' => now()]);
+    $order = mailableOrder(['status' => 'ready_to_delivery']);
     $order->markShipped('Royal Mail', 'RM123');
 
     Mail::assertQueued(
@@ -199,7 +206,7 @@ it('queues the cancelled mail and never repeats a reason that must not be said',
 });
 
 it('does not write to the customer when an order is refunded', function () {
-    $order = mailableOrder(['status' => 'paid', 'paid_at' => now()]);
+    $order = mailableOrder(['status' => 'delivered', 'paid_at' => now()]);
 
     $order->refund(1000);
 
@@ -242,6 +249,7 @@ it('renders every mail, both parts, rather than only addressing them', function 
     $mails = [
         new OrderConfirmation($order),
         new NewOrderForStaff($order),
+        new OrderConfirmed($order),
         new OrderPaid($order),
         new OrderShipped($order),
         new OrderCancelled($order, CancellationReason::OutOfStock),
@@ -286,7 +294,7 @@ it('resends the confirmation from the order screen, past the once-only guard', f
     actingAs($staff)
         ->post(route('admin.orders.confirmation', $order))
         ->assertRedirect()
-        ->assertSessionHas('status', "Confirmation resent to {$order->email}.");
+        ->assertSessionHas('status', "Order email resent to {$order->email}.");
 
     /* The original plus the resend: the button's whole purpose is to repeat. */
     Mail::assertQueuedCount(2);

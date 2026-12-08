@@ -411,7 +411,7 @@ Either all of that happens or none of it does.
 | `address1` | string | yes | ≤190 |
 | `address2` | string | no | ≤190 |
 | `city` | string | yes | ≤120 |
-| `postcode` | string | yes | ≤32 |
+| `postcode` | string | no | ≤32 |
 | `country` | string | yes | ≤80 |
 | `phone` | string | no | ≤40 |
 | `discountCode` | string | no | ≤40 |
@@ -463,7 +463,7 @@ curl -X POST 'https://your-admin-host/api/v1/orders' \
 {
     "data": {
         "orderNumber": "AT-62AFSB",
-        "status": "awaiting_payment",
+        "status": "awaiting_confirmation",
         "email": "rowan.vale@example.com",
         "subtotal": 24000,
         "discount": 2400,
@@ -491,8 +491,9 @@ curl -X POST 'https://your-admin-host/api/v1/orders' \
                 "lineTotal": 12000
             }
         ],
-        "paymentInstructions": "Transfer the total to Atelier, sort code 00-00-00, account 00000000, using your order number as the reference. We make your hoodie once the payment lands.",
+        "paymentInstructions": "Pay in cash when your order is delivered.",
         "shippedAt": null,
+        "deliveredAt": null,
         "trackingCarrier": null,
         "trackingNumber": null,
         "createdAt": "2026-11-23T15:21:02Z"
@@ -516,10 +517,10 @@ The item fields are a snapshot written at purchase, which is why `name` is
 there beside `slug`: renaming or repricing a product afterwards leaves this
 order exactly as it was sold.
 
-`status` is one of `awaiting_payment`, `paid`, `shipped`, `cancelled`,
-`refunded`. A new order is always `awaiting_payment` — there is no online
-payment yet, which is what `paymentInstructions` is for. A thank-you page that
-says nothing about paying reads as a broken checkout.
+New orders start at `awaiting_confirmation`. The customer confirms from the
+order email, or staff confirm from the admin panel. Either action moves the
+order to `ready_to_delivery`. Staff then record `shipped` and `delivered`.
+Orders can also be `cancelled` or `refunded`. Payment is due in cash on delivery.
 
 **`discountApplied` is not the same as "I sent a code".** A code can be valid
 when the cart checks it and unredeemable a few seconds later at checkout — its
@@ -614,6 +615,7 @@ moves, the three tracking keys fill in:
         "status": "shipped",
         "total": 23936,
         "shippedAt": "2026-11-23T15:22:25Z",
+        "deliveredAt": null,
         "trackingCarrier": "Royal Mail",
         "trackingNumber": "AB123456789GB"
     }
@@ -1173,7 +1175,7 @@ export type Settings = {
 };
 
 export type OrderStatus =
-  | 'awaiting_payment' | 'paid' | 'shipped' | 'cancelled' | 'refunded';
+  | 'awaiting_confirmation' | 'ready_to_delivery' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
 
 export type Order = {
   orderNumber: string;
@@ -1196,7 +1198,8 @@ export type Order = {
     lineTotal: Minor;
   }[];
   paymentInstructions: string;
-  shippedAt: string | null;       // ISO 8601 UTC
+  shippedAt: string | null;
+  deliveredAt: string | null;       // ISO 8601 UTC
   trackingCarrier: string | null;
   trackingNumber: string | null;
   createdAt: string;              // ISO 8601 UTC
